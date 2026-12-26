@@ -54,7 +54,7 @@ def health():
 
 @app.get("/widget.js")
 def serve_widget():
-    return FileResponse("static/widget.js", media_type="application/javascript")
+    return FileResponse("static/widget.js", media_type="application/javascript; charset=utf-8")
 
 
 @app.post("/api/chat")
