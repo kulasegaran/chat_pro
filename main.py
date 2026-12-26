@@ -53,6 +53,36 @@ def health():
 
 
 @app.get("/widget.js")
+@app.get("/api/config/{public_key}")
+def get_config(public_key: str):
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT business_name, assistant_name, primary_color, greeting_message, is_active
+                FROM tenants
+                WHERE public_key = %s
+                """,
+                (public_key.strip(),),
+            )
+            tenant = cur.fetchone()
+            if not tenant or not tenant["is_active"]:
+                raise HTTPException(status_code=404, detail="Chatbot not found or inactive.")
+
+    assistant_name = (tenant["assistant_name"] or "").strip()
+    business_name = (tenant["business_name"] or "Support").strip()
+    default_greeting = (
+        f"Hi! I'm {assistant_name} from {business_name}. How can I help you today?"
+        if assistant_name
+        else f"Hi! Welcome to {business_name}. How can I help you today?"
+    )
+
+    return {
+        "business_name": business_name,
+        "assistant_name": assistant_name or "Chat Support",
+        "primary_color": (tenant["primary_color"] or "#ea580c").strip(),
+        "greeting_message": (tenant["greeting_message"] or default_greeting).strip(),
+    }
 def serve_widget():
     return FileResponse("static/widget.js", media_type="application/javascript; charset=utf-8")
 
