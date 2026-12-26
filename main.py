@@ -53,6 +53,10 @@ def health():
 
 
 @app.get("/widget.js")
+def serve_widget():
+    return FileResponse("static/widget.js", media_type="application/javascript; charset=utf-8")
+
+
 @app.get("/api/config/{public_key}")
 def get_config(public_key: str):
     with get_conn() as conn:
@@ -83,8 +87,6 @@ def get_config(public_key: str):
         "primary_color": (tenant["primary_color"] or "#ea580c").strip(),
         "greeting_message": (tenant["greeting_message"] or default_greeting).strip(),
     }
-def serve_widget():
-    return FileResponse("static/widget.js", media_type="application/javascript; charset=utf-8")
 
 
 @app.post("/api/chat")
