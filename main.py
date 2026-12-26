@@ -37,6 +37,13 @@ class ChatRequest(BaseModel):
     visitor_token: str = ""
 
 
+class LeadRequest(BaseModel):
+    public_key: str
+    name: str
+    contact: str
+    notes: str = ""
+    session_id: int = 0
+
 def extract_domain(request: Request) -> str:
     origin = request.headers.get("origin") or request.headers.get("referer") or ""
     if not origin:
@@ -271,3 +278,53 @@ def chat(payload: ChatRequest, request: Request):
         "tokens_deducted": cost,
         "remaining_tokens": new_balance,
     }
+
+
+    @app.post("/api/leads")
+def save_lead(payload: LeadRequest, request: Request):
+    name = payload.name.strip()
+    contact = payload.contact.strip()
+    notes = payload.notes.strip()
+
+    if not name or not contact:
+        raise HTTPException(status_code=400, detail="Name and contact info are required.")
+
+    origin_domain = extract_domain(request)
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT id, allowed_domains, is_active FROM tenants WHERE public_key = %s",
+                (payload.public_key.strip(),),
+            )
+            tenant = cur.fetchone()
+            if not tenant or not tenant["is_active"]:
+                raise HTTPException(status_code=403, detail="Invalid or inactive chatbot key.")
+
+            allowed = [d.lower() for d in (tenant["allowed_domains"] or [])]
+            if allowed and origin_domain and origin_domain not in allowed:
+                raise HTTPException(status_code=403, detail=f"Domain '{origin_domain}' is not authorized.")
+
+            session_id = payload.session_id if payload.session_id > 0 else None
+            if session_id:
+                cur.execute(
+                    "SELECT id FROM chat_sessions WHERE id = %s AND tenant_id = %s",
+                    (session_id, tenant["id"]),
+                )
+                if not cur.fetchone():
+                    session_id = None
+
+            cur.execute(
+                """
+                INSERT INTO leads (tenant_id, session_id, name, contact, notes, origin_domain)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                RETURNING id
+                """,
+                (tenant["id"], session_id, name, contact, notes, origin_domain),
+            )
+            lead_id = cur.fetchone()["id"]
+        conn.commit()
+
+    return {"status": "ok", "lead_id": lead_id}
+
+    
