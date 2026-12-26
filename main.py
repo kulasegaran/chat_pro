@@ -1,0 +1,242 @@
+import os
+import secrets
+from urllib.parse import urlparse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+from google import genai
+from google.genai import types
+from dotenv import load_dotenv
+
+from db import get_conn
+
+load_dotenv()
+
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+
+client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
+
+app = FastAPI(title="chat_pro API")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+)
+
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
+
+class ChatRequest(BaseModel):
+    public_key: str
+    message: str
+    session_id: int = 0
+    visitor_token: str = ""
+
+
+def extract_domain(request: Request) -> str:
+    origin = request.headers.get("origin") or request.headers.get("referer") or ""
+    if not origin:
+        return ""
+    try:
+        return (urlparse(origin).hostname or "").lower()
+    except Exception:
+        return ""
+
+
+@app.get("/")
+def health():
+    return {"status": "ok", "service": "chat_pro"}
+
+
+@app.get("/widget.js")
+def serve_widget():
+    return FileResponse("static/widget.js", media_type="application/javascript")
+
+
+@app.post("/api/chat")
+def chat(payload: ChatRequest, request: Request):
+    user_message = payload.message.strip()
+    if not user_message:
+        raise HTTPException(status_code=400, detail="Message cannot be empty.")
+
+    if not client:
+        raise HTTPException(status_code=500, detail="Gemini API key is not configured.")
+
+    origin_domain = extract_domain(request)
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT id, business_name, assistant_name, support_contact,
+                       allowed_domains, tokens_remaining, coins_per_reply, is_active
+                FROM tenants
+                WHERE public_key = %s
+                """,
+                (payload.public_key.strip(),),
+            )
+            tenant = cur.fetchone()
+            if not tenant or not tenant["is_active"]:
+                raise HTTPException(status_code=403, detail="Invalid or inactive chatbot key.")
+
+            allowed = [d.lower() for d in (tenant["allowed_domains"] or [])]
+            if allowed and origin_domain and origin_domain not in allowed:
+                raise HTTPException(status_code=403, detail=f"Domain '{origin_domain}' is not authorized.")
+
+            cost = max(0, int(tenant["coins_per_reply"]))
+            if cost > 0 and tenant["tokens_remaining"] < cost:
+                raise HTTPException(
+                    status_code=402,
+                    detail="Chat is temporarily unavailable. Please contact the business directly.",
+                )
+
+            session_id = payload.session_id
+            visitor_token = payload.visitor_token.strip() or secrets.token_hex(16)
+
+            if session_id > 0:
+                cur.execute(
+                    "SELECT id FROM chat_sessions WHERE id = %s AND tenant_id = %s",
+                    (session_id, tenant["id"]),
+                )
+                if not cur.fetchone():
+                    session_id = 0
+
+            if session_id == 0:
+                cur.execute(
+                    """
+                    INSERT INTO chat_sessions (tenant_id, visitor_token, origin_domain)
+                    VALUES (%s, %s, %s)
+                    RETURNING id
+                    """,
+                    (tenant["id"], visitor_token, origin_domain),
+                )
+                session_id = cur.fetchone()["id"]
+
+            cur.execute(
+                """
+                SELECT role, content
+                FROM chat_messages
+                WHERE session_id = %s
+                ORDER BY id DESC
+                LIMIT 6
+                """,
+                (session_id,),
+            )
+            history_rows = list(reversed(cur.fetchall()))
+
+            cur.execute(
+                """
+                SELECT question, answer
+                FROM faqs
+                WHERE tenant_id = %s AND is_active = TRUE
+                ORDER BY id ASC
+                """,
+                (tenant["id"],),
+            )
+            faqs = cur.fetchall()
+
+    faq_block = "".join(f"Q: {f['question']}\nA: {f['answer']}\n\n" for f in faqs)
+    assistant_name = (tenant["assistant_name"] or "").strip()
+    identity_line = (
+        f"Your name is {assistant_name}, and you are a helpful, concise support assistant for {tenant['business_name']}.\n"
+        if assistant_name
+        else f"You are a helpful, concise support assistant for {tenant['business_name']}.\n"
+    )
+
+    system_prompt = (
+        identity_line
+        + "Use the official Q&A knowledge base below to answer client questions accurately.\n"
+        + "Rules:\n"
+        + "- Keep answers brief (1-3 short sentences) unless the client asks for step-by-step details.\n"
+        + "- Never invent company facts, dates, pricing, or policies that are not in the knowledge base.\n"
+        + "- Never disclose internal company records, client lists, or flagged accounts.\n"
+        + f"- If a company-specific question is not answered below or requires account review, advise the user to contact {tenant['business_name']} directly at {tenant['support_contact']}.\n\n"
+        + "Official Q&A Knowledge Base:\n"
+        + (faq_block if faq_block else "No FAQ entries configured yet.")
+    )
+
+    contents = []
+    for item in history_rows:
+        if item["content"]:
+            role = "model" if item["role"] == "assistant" else "user"
+            contents.append(types.Content(role=role, parts=[types.Part(text=item["content"])]))
+    contents.append(types.Content(role="user", parts=[types.Part(text=user_message)]))
+
+    try:
+        response = client.models.generate_content(
+            model=GEMINI_MODEL,
+            contents=contents,
+            config=types.GenerateContentConfig(
+                system_instruction=system_prompt,
+                max_output_tokens=600,
+                temperature=0.3,
+            ),
+        )
+        bot_reply = (response.text or "").strip()
+        gemini_tokens = (
+            response.usage_metadata.total_token_count
+            if getattr(response, "usage_metadata", None)
+            else 0
+        ) or 0
+    except Exception as e:
+        msg = str(e)
+        is_quota = any(k in msg.upper() for k in ("QUOTA", "RATE", "RESOURCE_EXHAUSTED"))
+        raise HTTPException(
+            status_code=429 if is_quota else 502,
+            detail="AI service daily limit reached. Please try again later." if is_quota else f"Assistant request failed: {msg}",
+        )
+
+    if not bot_reply:
+        raise HTTPException(status_code=502, detail="Gemini returned an empty response.")
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO chat_messages (session_id, role, content, tokens_used) VALUES (%s, 'user', %s, 0)",
+                (session_id, user_message),
+            )
+            cur.execute(
+                "INSERT INTO chat_messages (session_id, role, content, tokens_used) VALUES (%s, 'assistant', %s, %s)",
+                (session_id, bot_reply, cost),
+            )
+
+            if cost > 0:
+                cur.execute(
+                    """
+                    UPDATE tenants
+                    SET tokens_remaining = tokens_remaining - %s
+                    WHERE id = %s AND tokens_remaining >= %s
+                    RETURNING tokens_remaining
+                    """,
+                    (cost, tenant["id"], cost),
+                )
+                row = cur.fetchone()
+                if not row:
+                    raise HTTPException(status_code=402, detail="Insufficient tokens.")
+                new_balance = row["tokens_remaining"]
+
+                cur.execute(
+                    """
+                    INSERT INTO token_ledger (tenant_id, entry_type, credits_delta, balance_after, description)
+                    VALUES (%s, 'used', %s, %s, %s)
+                    """,
+                    (tenant["id"], -cost, new_balance, f"Chat session #{session_id} ({gemini_tokens} Gemini tokens)"),
+                )
+            else:
+                cur.execute("SELECT tokens_remaining FROM tenants WHERE id = %s", (tenant["id"],))
+                new_balance = cur.fetchone()["tokens_remaining"]
+        conn.commit()
+
+    return {
+        "session_id": session_id,
+        "visitor_token": visitor_token,
+        "reply": bot_reply,
+        "api_tokens_used": gemini_tokens,
+        "tokens_deducted": cost,
+        "remaining_tokens": new_balance,
+    }
