@@ -45,6 +45,16 @@ class LeadRequest(BaseModel):
     notes: str = ""
     session_id: int = 0
 
+class FaqCreateRequest(BaseModel):
+    tenant_id: int
+    question: str
+    answer: str
+    is_active: bool = True
+
+
+class FaqToggleRequest(BaseModel):
+    is_active: bool
+
 def extract_domain(request: Request) -> str:
     origin = request.headers.get("origin") or request.headers.get("referer") or ""
     if not origin:
@@ -385,4 +395,73 @@ def admin_list_leads(request: Request, tenant_id: int = 0):
                     """
                 )
             return cur.fetchall()    
-            
+
+@app.get("/api/admin/faqs")
+def admin_list_faqs(request: Request, tenant_id: int = 0):
+    verify_admin(request)
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            if tenant_id > 0:
+                cur.execute(
+                    """
+                    SELECT f.id, f.tenant_id, t.business_name, f.question, f.answer, f.is_active
+                    FROM faqs f
+                    JOIN tenants t ON t.id = f.tenant_id
+                    WHERE f.tenant_id = %s
+                    ORDER BY f.id DESC
+                    """,
+                    (tenant_id,),
+                )
+            else:
+                cur.execute(
+                    """
+                    SELECT f.id, f.tenant_id, t.business_name, f.question, f.answer, f.is_active
+                    FROM faqs f
+                    JOIN tenants t ON t.id = f.tenant_id
+                    ORDER BY f.tenant_id ASC, f.id DESC
+                    """
+                )
+            return cur.fetchall()
+
+
+@app.post("/api/admin/faqs")
+def admin_create_faq(payload: FaqCreateRequest, request: Request):
+    verify_admin(request)
+    question = payload.question.strip()
+    answer = payload.answer.strip()
+    if not question or not answer:
+        raise HTTPException(status_code=400, detail="Question and answer are required.")
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id FROM tenants WHERE id = %s", (payload.tenant_id,))
+            if not cur.fetchone():
+                raise HTTPException(status_code=404, detail="Tenant not found.")
+            cur.execute(
+                """
+                INSERT INTO faqs (tenant_id, question, answer, is_active)
+                VALUES (%s, %s, %s, %s)
+                RETURNING id
+                """,
+                (payload.tenant_id, question, answer, payload.is_active),
+            )
+            faq_id = cur.fetchone()["id"]
+        conn.commit()
+    return {"status": "ok", "id": faq_id}
+
+
+@app.post("/api/admin/faqs/{faq_id}/toggle")
+def admin_toggle_faq(faq_id: int, payload: FaqToggleRequest, request: Request):
+    verify_admin(request)
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE faqs SET is_active = %s WHERE id = %s RETURNING id",
+                (payload.is_active, faq_id),
+            )
+            if not cur.fetchone():
+                raise HTTPException(status_code=404, detail="FAQ not found.")
+        conn.commit()
+    return {"status": "ok", "id": faq_id, "is_active": payload.is_active}
+    
+                
