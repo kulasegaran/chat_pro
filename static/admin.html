@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>chat_pro — Admin</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+      font-size: 13px;
+    }
+    header {
+      background: #fff;
+      border-bottom: 2px solid #ea580c;
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { font-weight: 700; font-size: 15px; color: #ea580c; letter-spacing: 0.2px; }
+    .controls { display: flex; align-items: center; gap: 8px; }
+    input, select, button {
+      font-family: inherit;
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: 5px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+    }
+    button {
+      background: #ea580c;
+      color: #fff;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #c2410c; }
+    button.secondary { background: #fff; color: #334155; border: 1px solid #cbd5e1; }
+    button.secondary:hover { background: #f1f5f9; }
+    main { max-width: 1180px; margin: 18px auto; padding: 0 16px; display: flex; flex-direction: column; gap: 18px; }
+    .card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .card-hdr {
+      padding: 9px 14px;
+      background: #f1f5f9;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td {
+      padding: 7px 12px;
+      text-align: left;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: top;
+    }
+    th {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: #475569;
+      background: #f8fafc;
+    }
+    tr:hover td { background: #fff7ed; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
+    .swatch {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      vertical-align: middle;
+      margin-right: 5px;
+      border: 1px solid rgba(0,0,0,0.15);
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .ok { background: #dcfce7; color: #166534; }
+    .off { background: #fee2e2; color: #991b1b; }
+    .err { color: #b91c1c; font-weight: 600; padding: 10px 14px; }
+    .empty { color: #64748b; padding: 12px 14px; }
+    #login-bar {
+      max-width: 420px;
+      margin: 80px auto;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-top: 3px solid #ea580c;
+      border-radius: 6px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="login-bar">
+    <div class="brand">chat_pro Admin</div>
+    <label for="admin-key-input">Enter your <strong>ADMIN_KEY</strong>:</label>
+    <input id="admin-key-input" type="password" placeholder="Admin key..." autocomplete="off" />
+    <button id="login-btn">Unlock Dashboard</button>
+    <div id="login-err" class="err hidden"></div>
+  </div>
+
+  <div id="app" class="hidden">
+    <header>
+      <div class="brand">chat_pro — Admin Console</div>
+      <div class="controls">
+        <button id="refresh-btn">Refresh</button>
+        <button id="logout-btn" class="secondary">Lock</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="card">
+        <div class="card-hdr">
+          <span>Tenants</span>
+          <span id="tenant-count" class="mono">0</span>
+        </div>
+        <div id="tenants-wrap"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-hdr">
+          <span>Leads</span>
+          <div class="controls">
+            <select id="tenant-filter">
+              <option value="0">All Tenants</option>
+            </select>
+            <span id="lead-count" class="mono">0</span>
+          </div>
+        </div>
+        <div id="leads-wrap"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const KEY_STORAGE = "chat_pro_admin_key";
+    const loginBar = document.getElementById("login-bar");
+    const app = document.getElementById("app");
+    const keyInput = document.getElementById("admin-key-input");
+    const loginErr = document.getElementById("login-err");
+    const tenantsWrap = document.getElementById("tenants-wrap");
+    const leadsWrap = document.getElementById("leads-wrap");
+    const tenantFilter = document.getElementById("tenant-filter");
+    const tenantCount = document.getElementById("tenant-count");
+    const leadCount = document.getElementById("lead-count");
+
+    function getKey() {
+      return sessionStorage.getItem(KEY_STORAGE) || "";
+    }
+
+    function esc(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    async function apiGet(path) {
+      const res = await fetch(path, {
+        headers: { "X-Admin-Key": getKey() },
+      });
+      if (res.status === 401) {
+        sessionStorage.removeItem(KEY_STORAGE);
+        showLogin("Invalid admin key.");
+        throw new Error("Unauthorized");
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    }
+
+    function showLogin(msg = "") {
+      app.classList.add("hidden");
+      loginBar.classList.remove("hidden");
+      if (msg) {
+        loginErr.textContent = msg;
+        loginErr.classList.remove("hidden");
+      } else {
+        loginErr.classList.add("hidden");
+      }
+      keyInput.focus();
+    }
+
+    function showApp() {
+      loginBar.classList.add("hidden");
+      app.classList.remove("hidden");
+    }
+
+    function renderTenants(rows) {
+      tenantCount.textContent = rows.length;
+      const currentFilter = tenantFilter.value;
+      tenantFilter.innerHTML = `<option value="0">All Tenants</option>` +
+        rows.map((t) => `<option value="${t.id}">${esc(t.business_name)}</option>`).join("");
+      if ([...tenantFilter.options].some((o) => o.value === currentFilter)) {
+        tenantFilter.value = currentFilter;
+      }
+
+      if (!rows.length) {
+        tenantsWrap.innerHTML = `<div class="empty">No tenants found.</div>`;
+        return;
+      }
+      tenantsWrap.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Business</th>
+              <th>Public Key</th>
+              <th>Agent</th>
+              <th>Color</th>
+              <th>Coins</th>
+              <th>Cost/Reply</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map((t) => `
+              <tr>
+                <td class="mono">${t.id}</td>
+                <td><strong>${esc(t.business_name)}</strong></td>
+                <td class="mono">${esc(t.public_key)}</td>
+                <td>${esc(t.assistant_name)}</td>
+                <td class="mono"><span class="swatch" style="background:${esc(t.primary_color)}"></span>${esc(t.primary_color)}</td>
+                <td class="mono"><strong>${t.tokens_remaining}</strong></td>
+                <td class="mono">${t.coins_per_reply}</td>
+                <td><span class="badge ${t.is_active ? "ok" : "off"}">${t.is_active ? "Active" : "Paused"}</span></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function renderLeads(rows) {
+      leadCount.textContent = rows.length;
+      if (!rows.length) {
+        leadsWrap.innerHTML = `<div class="empty">No leads captured yet.</div>`;
+        return;
+      }
+      leadsWrap.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Business</th>
+              <th>Name</th>
+              <th>Contact</th>
+              <th>Notes</th>
+              <th>Domain</th>
+              <th>Captured</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map((l) => {
+              const dt = l.created_at ? new Date(l.created_at).toLocaleString() : "";
+              return `
+                <tr>
+                  <td class="mono">${l.id}</td>
+                  <td>${esc(l.business_name)}</td>
+                  <td><strong>${esc(l.name)}</strong></td>
+                  <td class="mono">${esc(l.contact)}</td>
+                  <td>${esc(l.notes)}</td>
+                  <td class="mono">${esc(l.origin_domain || "—")}</td>
+                  <td class="mono">${esc(dt)}</td>
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    async function loadAll() {
+      try {
+        const tid = Number(tenantFilter.value || 0);
+        const [tenants, leads] = await Promise.all([
+          apiGet("/api/admin/tenants"),
+          apiGet(`/api/admin/leads${tid > 0 ? `?tenant_id=${tid}` : ""}`),
+        ]);
+        showApp();
+        renderTenants(tenants);
+        renderLeads(leads);
+      } catch (_) {}
+    }
+
+    document.getElementById("login-btn").addEventListener("click", () => {
+      const val = keyInput.value.trim();
+      if (!val) return;
+      sessionStorage.setItem(KEY_STORAGE, val);
+      loadAll();
+    });
+
+    keyInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") document.getElementById("login-btn").click();
+    });
+
+    document.getElementById("refresh-btn").addEventListener("click", loadAll);
+    tenantFilter.addEventListener("change", loadAll);
+
+    document.getElementById("logout-btn").addEventListener("click", () => {
+      sessionStorage.removeItem(KEY_STORAGE);
+      keyInput.value = "";
+      showLogin();
+    });
+
+    if (getKey()) {
+      loadAll();
+    } else {
+      showLogin();
+    }
+  </script>
+</body>
+</html>
