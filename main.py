@@ -78,6 +78,14 @@ class TenantTopupRequest(BaseModel):
 class TenantToggleRequest(BaseModel):
     is_active: bool
 
+class TenantUpdateRequest(BaseModel):
+    business_name: str
+    assistant_name: str = ""
+    primary_color: str = "#ea580c"
+    greeting_message: str = ""
+    support_contact: str = ""
+    coins_per_reply: int = 1
+
 def extract_domain(request: Request) -> str:
     raw = request.headers.get("origin") or request.headers.get("referer") or ""
     if not raw or raw == "null":
@@ -403,8 +411,8 @@ def admin_list_tenants(request: Request):
             cur.execute(
                 """
                 SELECT id, public_key, business_name, assistant_name,
-                       primary_color, allowed_domains, tokens_remaining,
-                       coins_per_reply, is_active
+                       primary_color, greeting_message, support_contact,
+                       allowed_domains, tokens_remaining, coins_per_reply, is_active
                 FROM tenants
                 ORDER BY id ASC
                 """
@@ -664,4 +672,40 @@ def admin_list_ledger(request: Request, tenant_id: int = 0):
                 )
             return cur.fetchall()
 
-            
+@app.post("/api/admin/tenants/{tenant_id}/update")
+def admin_update_tenant(tenant_id: int, payload: TenantUpdateRequest, request: Request):
+    verify_admin(request)
+    business_name = payload.business_name.strip()
+    if not business_name:
+        raise HTTPException(status_code=400, detail="Business name is required.")
+    cost = max(0, int(payload.coins_per_reply))
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE tenants
+                SET business_name = %s,
+                    assistant_name = %s,
+                    primary_color = %s,
+                    greeting_message = %s,
+                    support_contact = %s,
+                    coins_per_reply = %s
+                WHERE id = %s
+                RETURNING id
+                """,
+                (
+                    business_name,
+                    payload.assistant_name.strip(),
+                    payload.primary_color.strip() or "#ea580c",
+                    payload.greeting_message.strip(),
+                    payload.support_contact.strip(),
+                    cost,
+                    tenant_id,
+                ),
+            )
+            if not cur.fetchone():
+                raise HTTPException(status_code=404, detail="Tenant not found.")
+        conn.commit()
+    return {"status": "ok", "id": tenant_id}
+                
