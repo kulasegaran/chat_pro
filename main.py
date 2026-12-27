@@ -75,6 +75,9 @@ class TenantTopupRequest(BaseModel):
     credits: int
     description: str = "Admin top-up"
 
+class TenantToggleRequest(BaseModel):
+    is_active: bool
+
 def extract_domain(request: Request) -> str:
     raw = request.headers.get("origin") or request.headers.get("referer") or ""
     if not raw or raw == "null":
@@ -615,3 +618,50 @@ def admin_topup_tenant(tenant_id: int, payload: TenantTopupRequest, request: Req
         conn.commit()
     return {"status": "ok", "id": tenant_id, "tokens_remaining": new_balance}
 
+@app.post("/api/admin/tenants/{tenant_id}/toggle")
+def admin_toggle_tenant(tenant_id: int, payload: TenantToggleRequest, request: Request):
+    verify_admin(request)
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE tenants SET is_active = %s WHERE id = %s RETURNING id",
+                (payload.is_active, tenant_id),
+            )
+            if not cur.fetchone():
+                raise HTTPException(status_code=404, detail="Tenant not found.")
+        conn.commit()
+    return {"status": "ok", "id": tenant_id, "is_active": payload.is_active}
+
+
+@app.get("/api/admin/ledger")
+def admin_list_ledger(request: Request, tenant_id: int = 0):
+    verify_admin(request)
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            if tenant_id > 0:
+                cur.execute(
+                    """
+                    SELECT l.id, t.business_name, l.entry_type, l.credits_delta,
+                           l.balance_after, l.description, l.created_at
+                    FROM token_ledger l
+                    JOIN tenants t ON t.id = l.tenant_id
+                    WHERE l.tenant_id = %s
+                    ORDER BY l.created_at DESC
+                    LIMIT 100
+                    """,
+                    (tenant_id,),
+                )
+            else:
+                cur.execute(
+                    """
+                    SELECT l.id, t.business_name, l.entry_type, l.credits_delta,
+                           l.balance_after, l.description, l.created_at
+                    FROM token_ledger l
+                    JOIN tenants t ON t.id = l.tenant_id
+                    ORDER BY l.created_at DESC
+                    LIMIT 100
+                    """
+                )
+            return cur.fetchall()
+
+            
