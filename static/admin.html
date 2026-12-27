@@ -177,6 +177,7 @@
               <option value="0">All Tenants</option>
             </select>
             <span id="lead-count" class="mono">0</span>
+            <button type="button" class="secondary" onclick="exportLeadsCsv()">Export CSV</button>
           </div>
         </div>
         <div id="leads-wrap"></div>
@@ -209,6 +210,7 @@
               <option value="0">All Tenants</option>
             </select>
             <span id="ledger-count" class="mono">0</span>
+            <button type="button" class="secondary" onclick="exportLedgerCsv()">Export CSV</button>
           </div>
         </div>
         <div id="ledger-wrap"></div>
@@ -238,6 +240,8 @@
     const ledgerCount = document.getElementById("ledger-count");
 
     let cachedTenants = [];
+    let cachedLeads = [];
+    let cachedLedger = [];
 
     function getKey() {
       return sessionStorage.getItem(KEY_STORAGE) || "";
@@ -418,6 +422,7 @@
     }
 
     function renderLeads(rows) {
+      cachedLeads = rows;
       leadCount.textContent = rows.length;
       if (!rows.length) {
         leadsWrap.innerHTML = `<div class="empty">No leads captured yet.</div>`;
@@ -495,6 +500,7 @@
     }
 
     function renderLedger(rows) {
+      cachedLedger = rows;
       ledgerCount.textContent = rows.length;
       if (!rows.length) {
         ledgerWrap.innerHTML = `<div class="empty">No ledger entries yet.</div>`;
@@ -533,6 +539,41 @@
           </tbody>
         </table>
       `;
+    }
+
+    function downloadCsv(filename, headers, rows) {
+      const csvCell = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+      const lines = [
+        headers.map(csvCell).join(","),
+        ...rows.map((r) => r.map(csvCell).join(",")),
+      ];
+      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function exportLeadsCsv() {
+      if (!cachedLeads.length) return alert("No leads to export.");
+      const headers = ["ID", "Business", "Name", "Contact", "Notes", "Domain", "Captured"];
+      const rows = cachedLeads.map((l) => [
+        l.id, l.business_name, l.name, l.contact, l.notes, l.origin_domain || "", l.created_at || ""
+      ]);
+      downloadCsv("chat_pro_leads.csv", headers, rows);
+    }
+
+    function exportLedgerCsv() {
+      if (!cachedLedger.length) return alert("No ledger entries to export.");
+      const headers = ["ID", "Business", "Type", "Delta", "Balance After", "Description", "When"];
+      const rows = cachedLedger.map((r) => [
+        r.id, r.business_name, r.entry_type, r.credits_delta, r.balance_after, r.description, r.created_at || ""
+      ]);
+      downloadCsv("chat_pro_usage_ledger.csv", headers, rows);
     }
 
     async function toggleFaq(id, isActive) {
