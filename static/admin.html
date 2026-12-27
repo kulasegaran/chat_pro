@@ -43,7 +43,7 @@
     button:hover { background: #c2410c; }
     button.secondary { background: #fff; color: #334155; border: 1px solid #cbd5e1; }
     button.secondary:hover { background: #f1f5f9; }
-    main { max-width: 1180px; margin: 18px auto; padding: 0 16px; display: flex; flex-direction: column; gap: 18px; }
+    main { max-width: 1220px; margin: 18px auto; padding: 0 16px; display: flex; flex-direction: column; gap: 18px; }
     .card {
       background: #fff;
       border: 1px solid #e2e8f0;
@@ -59,6 +59,15 @@
       justify-content: space-between;
       font-weight: 700;
       font-size: 13px;
+    }
+    .tenant-form {
+      display: grid;
+      grid-template-columns: 1.2fr 0.9fr 90px 1.2fr 80px 80px auto;
+      gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1px solid #e2e8f0;
+      background: #fff7ed;
+      align-items: center;
     }
     .faq-form {
       display: grid;
@@ -105,6 +114,7 @@
     .off { background: #fee2e2; color: #991b1b; }
     .err { color: #b91c1c; font-weight: 600; padding: 10px 14px; }
     .empty { color: #64748b; padding: 12px 14px; }
+    .actions { display: flex; gap: 5px; white-space: nowrap; }
     #login-bar {
       max-width: 420px;
       margin: 80px auto;
@@ -144,6 +154,15 @@
           <span>Tenants</span>
           <span id="tenant-count" class="mono">0</span>
         </div>
+        <form class="tenant-form" id="tenant-form">
+          <input id="t-biz" type="text" placeholder="Business name" required />
+          <input id="t-agent" type="text" placeholder="Agent name (e.g. Alex)" />
+          <input id="t-color" type="text" value="#ea580c" placeholder="#ea580c" />
+          <input id="t-domains" type="text" placeholder="Allowed domains (comma-separated)" />
+          <input id="t-coins" type="number" min="0" value="100" title="Initial coins" />
+          <input id="t-cost" type="number" min="0" value="1" title="Coins per reply" />
+          <button type="submit">Add Tenant</button>
+        </form>
         <div id="tenants-wrap"></div>
       </section>
 
@@ -197,6 +216,8 @@
     const leadCount = document.getElementById("lead-count");
     const faqCount = document.getElementById("faq-count");
 
+    let cachedTenants = [];
+
     function getKey() {
       return sessionStorage.getItem(KEY_STORAGE) || "";
     }
@@ -217,7 +238,11 @@
         showLogin("Invalid admin key.");
         throw new Error("Unauthorized");
       }
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.detail || `Request failed (HTTP ${res.status})`);
+        throw new Error(`HTTP ${res.status}`);
+      }
       return res.json();
     }
 
@@ -239,6 +264,7 @@
     }
 
     function renderTenants(rows) {
+      cachedTenants = rows;
       tenantCount.textContent = rows.length;
       const curLeadFilter = tenantFilter.value;
       const curFaqFilter = faqFilter.value;
@@ -267,27 +293,75 @@
               <th>Public Key</th>
               <th>Agent</th>
               <th>Color</th>
+              <th>Allowed Domains</th>
               <th>Coins</th>
-              <th>Cost/Reply</th>
+              <th>Cost</th>
               <th>Status</th>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody>
-            ${rows.map((t) => `
-              <tr>
-                <td class="mono">${t.id}</td>
-                <td><strong>${esc(t.business_name)}</strong></td>
-                <td class="mono">${esc(t.public_key)}</td>
-                <td>${esc(t.assistant_name)}</td>
-                <td class="mono"><span class="swatch" style="background:${esc(t.primary_color)}"></span>${esc(t.primary_color)}</td>
-                <td class="mono"><strong>${t.tokens_remaining}</strong></td>
-                <td class="mono">${t.coins_per_reply}</td>
-                <td><span class="badge ${t.is_active ? "ok" : "off"}">${t.is_active ? "Active" : "Paused"}</span></td>
-              </tr>
-            `).join("")}
+            ${rows.map((t) => {
+              const domains = (t.allowed_domains || []).length
+                ? t.allowed_domains.join(", ")
+                : "Any (unrestricted)";
+              return `
+                <tr>
+                  <td class="mono">${t.id}</td>
+                  <td><strong>${esc(t.business_name)}</strong></td>
+                  <td class="mono">${esc(t.public_key)}</td>
+                  <td>${esc(t.assistant_name)}</td>
+                  <td class="mono"><span class="swatch" style="background:${esc(t.primary_color)}"></span>${esc(t.primary_color)}</td>
+                  <td class="mono">${esc(domains)}</td>
+                  <td class="mono"><strong>${t.tokens_remaining}</strong></td>
+                  <td class="mono">${t.coins_per_reply}</td>
+                  <td><span class="badge ${t.is_active ? "ok" : "off"}">${t.is_active ? "Active" : "Paused"}</span></td>
+                  <td class="actions">
+                    <button class="secondary" onclick="editDomains(${t.id})">Domains</button>
+                    <button class="secondary" onclick="topupCoins(${t.id})">+ Coins</button>
+                  </td>
+                </tr>
+              `;
+            }).join("")}
           </tbody>
         </table>
       `;
+    }
+
+    async function editDomains(tenantId) {
+      const t = cachedTenants.find((x) => x.id === tenantId);
+      if (!t) return;
+      const current = (t.allowed_domains || []).join(", ");
+      const raw = prompt(
+        `Allowed domains for ${t.business_name} (comma-separated, leave blank for unrestricted):`,
+        current
+      );
+      if (raw === null) return;
+      const allowed_domains = raw.split(",").map((d) => d.trim()).filter(Boolean);
+      await apiFetch(`/api/admin/tenants/${tenantId}/domains`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ allowed_domains }),
+      });
+      loadAll();
+    }
+
+    async function topupCoins(tenantId) {
+      const t = cachedTenants.find((x) => x.id === tenantId);
+      if (!t) return;
+      const raw = prompt(`Add coins to ${t.business_name} (current: ${t.tokens_remaining}):`, "100");
+      if (raw === null) return;
+      const credits = parseInt(raw, 10);
+      if (!credits || credits <= 0) {
+        alert("Enter a positive number of coins.");
+        return;
+      }
+      await apiFetch(`/api/admin/tenants/${tenantId}/topup`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ credits, description: "Admin dashboard top-up" }),
+      });
+      loadAll();
     }
 
     function renderLeads(rows) {
@@ -391,6 +465,37 @@
         renderFaqs(faqs);
       } catch (_) {}
     }
+
+    document.getElementById("tenant-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const business_name = document.getElementById("t-biz").value.trim();
+      const assistant_name = document.getElementById("t-agent").value.trim();
+      const primary_color = document.getElementById("t-color").value.trim() || "#ea580c";
+      const domainsRaw = document.getElementById("t-domains").value;
+      const allowed_domains = domainsRaw.split(",").map((d) => d.trim()).filter(Boolean);
+      const initial_coins = Number(document.getElementById("t-coins").value || 0);
+      const coins_per_reply = Number(document.getElementById("t-cost").value || 1);
+      if (!business_name) return;
+
+      const res = await apiFetch("/api/admin/tenants", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          business_name,
+          assistant_name,
+          primary_color,
+          allowed_domains,
+          initial_coins,
+          coins_per_reply,
+        }),
+      });
+      document.getElementById("tenant-form").reset();
+      document.getElementById("t-color").value = "#ea580c";
+      document.getElementById("t-coins").value = "100";
+      document.getElementById("t-cost").value = "1";
+      alert(`Created ${business_name}!\nPublic Key: ${res.public_key}`);
+      loadAll();
+    });
 
     document.getElementById("faq-form").addEventListener("submit", async (e) => {
       e.preventDefault();
