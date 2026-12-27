@@ -280,7 +280,7 @@ def chat(payload: ChatRequest, request: Request):
     }
 
 
-    @app.post("/api/leads")
+@app.post("/api/leads")
 def save_lead(payload: LeadRequest, request: Request):
     name = payload.name.strip()
     contact = payload.contact.strip()
