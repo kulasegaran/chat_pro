@@ -45,6 +45,7 @@ class LeadRequest(BaseModel):
     notes: str = ""
     session_id: int = 0
 
+
 class FaqCreateRequest(BaseModel):
     tenant_id: int
     question: str
@@ -55,14 +56,37 @@ class FaqCreateRequest(BaseModel):
 class FaqToggleRequest(BaseModel):
     is_active: bool
 
+
 def extract_domain(request: Request) -> str:
-    origin = request.headers.get("origin") or request.headers.get("referer") or ""
-    if not origin:
+    raw = request.headers.get("origin") or request.headers.get("referer") or ""
+    if not raw or raw == "null":
         return ""
-    try:
-        return (urlparse(origin).hostname or "").lower()
-    except Exception:
-        return ""
+    host = (urlparse(raw).hostname or "").lower().strip()
+    if host.startswith("www."):
+        host = host[4:]
+    return host
+
+
+def check_domain_allowed(tenant: dict, origin_domain: str):
+    allowed = []
+    for d in (tenant.get("allowed_domains") or []):
+        clean = d.lower().strip()
+        if clean.startswith("www."):
+            clean = clean[4:]
+        if clean:
+            allowed.append(clean)
+
+    # Empty allowed_domains = unrestricted (useful while still testing a new tenant).
+    if not allowed:
+        return
+
+    # Strict: if allowed_domains IS set, an empty/missing Origin or unlisted domain is blocked.
+    if not origin_domain or origin_domain not in allowed:
+        shown = origin_domain or "missing/local origin"
+        raise HTTPException(
+            status_code=403,
+            detail=f"Domain '{shown}' is not authorized for this chatbot.",
+        )
 
 
 @app.get("/")
@@ -76,12 +100,14 @@ def serve_widget():
 
 
 @app.get("/api/config/{public_key}")
-def get_config(public_key: str):
+def get_config(public_key: str, request: Request):
+    origin_domain = extract_domain(request)
     with get_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT business_name, assistant_name, primary_color, greeting_message, is_active
+                SELECT business_name, assistant_name, primary_color, greeting_message,
+                       allowed_domains, is_active
                 FROM tenants
                 WHERE public_key = %s
                 """,
@@ -90,6 +116,8 @@ def get_config(public_key: str):
             tenant = cur.fetchone()
             if not tenant or not tenant["is_active"]:
                 raise HTTPException(status_code=404, detail="Chatbot not found or inactive.")
+
+            check_domain_allowed(tenant, origin_domain)
 
     assistant_name = (tenant["assistant_name"] or "").strip()
     business_name = (tenant["business_name"] or "Support").strip()
@@ -133,9 +161,7 @@ def chat(payload: ChatRequest, request: Request):
             if not tenant or not tenant["is_active"]:
                 raise HTTPException(status_code=403, detail="Invalid or inactive chatbot key.")
 
-            allowed = [d.lower() for d in (tenant["allowed_domains"] or [])]
-            if allowed and origin_domain and origin_domain not in allowed:
-                raise HTTPException(status_code=403, detail=f"Domain '{origin_domain}' is not authorized.")
+            check_domain_allowed(tenant, origin_domain)
 
             cost = max(0, int(tenant["coins_per_reply"]))
             if cost > 0 and tenant["tokens_remaining"] < cost:
@@ -312,9 +338,7 @@ def save_lead(payload: LeadRequest, request: Request):
             if not tenant or not tenant["is_active"]:
                 raise HTTPException(status_code=403, detail="Invalid or inactive chatbot key.")
 
-            allowed = [d.lower() for d in (tenant["allowed_domains"] or [])]
-            if allowed and origin_domain and origin_domain not in allowed:
-                raise HTTPException(status_code=403, detail=f"Domain '{origin_domain}' is not authorized.")
+            check_domain_allowed(tenant, origin_domain)
 
             session_id = payload.session_id if payload.session_id > 0 else None
             if session_id:
@@ -338,6 +362,7 @@ def save_lead(payload: LeadRequest, request: Request):
 
     return {"status": "ok", "lead_id": lead_id}
 
+
 def verify_admin(request: Request):
     key = request.headers.get("X-Admin-Key", "")
     if not ADMIN_KEY or key != ADMIN_KEY:
@@ -357,7 +382,8 @@ def admin_list_tenants(request: Request):
             cur.execute(
                 """
                 SELECT id, public_key, business_name, assistant_name,
-                       primary_color, tokens_remaining, coins_per_reply, is_active
+                       primary_color, allowed_domains, tokens_remaining,
+                       coins_per_reply, is_active
                 FROM tenants
                 ORDER BY id ASC
                 """
@@ -394,7 +420,8 @@ def admin_list_leads(request: Request, tenant_id: int = 0):
                     LIMIT 100
                     """
                 )
-            return cur.fetchall()    
+            return cur.fetchall()
+
 
 @app.get("/api/admin/faqs")
 def admin_list_faqs(request: Request, tenant_id: int = 0):
@@ -463,5 +490,3 @@ def admin_toggle_faq(faq_id: int, payload: FaqToggleRequest, request: Request):
                 raise HTTPException(status_code=404, detail="FAQ not found.")
         conn.commit()
     return {"status": "ok", "id": faq_id, "is_active": payload.is_active}
-    
-                
