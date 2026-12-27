@@ -56,6 +56,24 @@ class FaqCreateRequest(BaseModel):
 class FaqToggleRequest(BaseModel):
     is_active: bool
 
+class TenantCreateRequest(BaseModel):
+    business_name: str
+    assistant_name: str = ""
+    primary_color: str = "#ea580c"
+    greeting_message: str = ""
+    support_contact: str = ""
+    allowed_domains: list[str] = []
+    initial_coins: int = 100
+    coins_per_reply: int = 1
+
+
+class TenantDomainsRequest(BaseModel):
+    allowed_domains: list[str]
+
+
+class TenantTopupRequest(BaseModel):
+    credits: int
+    description: str = "Admin top-up"
 
 def extract_domain(request: Request) -> str:
     raw = request.headers.get("origin") or request.headers.get("referer") or ""
@@ -490,3 +508,110 @@ def admin_toggle_faq(faq_id: int, payload: FaqToggleRequest, request: Request):
                 raise HTTPException(status_code=404, detail="FAQ not found.")
         conn.commit()
     return {"status": "ok", "id": faq_id, "is_active": payload.is_active}
+
+@app.post("/api/admin/tenants")
+def admin_create_tenant(payload: TenantCreateRequest, request: Request):
+    verify_admin(request)
+    business_name = payload.business_name.strip()
+    if not business_name:
+        raise HTTPException(status_code=400, detail="Business name is required.")
+
+    public_key = f"pub_{secrets.token_hex(6)}"
+    cleaned_domains = [
+        d.lower().strip().removeprefix("www.")
+        for d in payload.allowed_domains
+        if d.strip()
+    ]
+    coins = max(0, int(payload.initial_coins))
+    cost = max(0, int(payload.coins_per_reply))
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO tenants (
+                    public_key, business_name, assistant_name, primary_color,
+                    greeting_message, support_contact, allowed_domains,
+                    tokens_remaining, coins_per_reply, is_active
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE)
+                RETURNING id, public_key
+                """,
+                (
+                    public_key,
+                    business_name,
+                    payload.assistant_name.strip(),
+                    payload.primary_color.strip() or "#ea580c",
+                    payload.greeting_message.strip(),
+                    payload.support_contact.strip(),
+                    cleaned_domains,
+                    coins,
+                    cost,
+                ),
+            )
+            row = cur.fetchone()
+            if coins > 0:
+                cur.execute(
+                    """
+                    INSERT INTO token_ledger (tenant_id, entry_type, credits_delta, balance_after, description)
+                    VALUES (%s, 'topup', %s, %s, %s)
+                    """,
+                    (row["id"], coins, coins, "Initial balance on tenant creation"),
+                )
+        conn.commit()
+    return {"status": "ok", "id": row["id"], "public_key": row["public_key"]}
+
+
+@app.post("/api/admin/tenants/{tenant_id}/domains")
+def admin_update_domains(tenant_id: int, payload: TenantDomainsRequest, request: Request):
+    verify_admin(request)
+    cleaned = [
+        d.lower().strip().removeprefix("www.")
+        for d in payload.allowed_domains
+        if d.strip()
+    ]
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE tenants SET allowed_domains = %s WHERE id = %s RETURNING id",
+                (cleaned, tenant_id),
+            )
+            if not cur.fetchone():
+                raise HTTPException(status_code=404, detail="Tenant not found.")
+        conn.commit()
+    return {"status": "ok", "id": tenant_id, "allowed_domains": cleaned}
+
+
+@app.post("/api/admin/tenants/{tenant_id}/topup")
+def admin_topup_tenant(tenant_id: int, payload: TenantTopupRequest, request: Request):
+    verify_admin(request)
+    credits = int(payload.credits)
+    if credits <= 0:
+        raise HTTPException(status_code=400, detail="Credits must be greater than 0.")
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE tenants
+                SET tokens_remaining = tokens_remaining + %s
+                WHERE id = %s
+                RETURNING tokens_remaining
+                """,
+                (credits, tenant_id),
+            )
+            row = cur.fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="Tenant not found.")
+            new_balance = row["tokens_remaining"]
+
+            cur.execute(
+                """
+                INSERT INTO token_ledger (tenant_id, entry_type, credits_delta, balance_after, description)
+                VALUES (%s, 'topup', %s, %s, %s)
+                """,
+                (tenant_id, credits, new_balance, payload.description.strip() or "Admin top-up"),
+            )
+        conn.commit()
+    return {"status": "ok", "id": tenant_id, "tokens_remaining": new_balance}
+
