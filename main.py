@@ -16,6 +16,7 @@ load_dotenv()
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+ADMIN_KEY = os.getenv("ADMIN_KEY", "")
 client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
 
 app = FastAPI(title="chat_pro API")
@@ -327,4 +328,61 @@ def save_lead(payload: LeadRequest, request: Request):
 
     return {"status": "ok", "lead_id": lead_id}
 
-    
+def verify_admin(request: Request):
+    key = request.headers.get("X-Admin-Key", "")
+    if not ADMIN_KEY or key != ADMIN_KEY:
+        raise HTTPException(status_code=401, detail="Invalid or missing admin key.")
+
+
+@app.get("/admin")
+def serve_admin():
+    return FileResponse("static/admin.html")
+
+
+@app.get("/api/admin/tenants")
+def admin_list_tenants(request: Request):
+    verify_admin(request)
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT id, public_key, business_name, assistant_name,
+                       primary_color, tokens_remaining, coins_per_reply, is_active
+                FROM tenants
+                ORDER BY id ASC
+                """
+            )
+            return cur.fetchall()
+
+
+@app.get("/api/admin/leads")
+def admin_list_leads(request: Request, tenant_id: int = 0):
+    verify_admin(request)
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            if tenant_id > 0:
+                cur.execute(
+                    """
+                    SELECT l.id, t.business_name, l.name, l.contact, l.notes,
+                           l.origin_domain, l.created_at
+                    FROM leads l
+                    JOIN tenants t ON t.id = l.tenant_id
+                    WHERE l.tenant_id = %s
+                    ORDER BY l.created_at DESC
+                    LIMIT 100
+                    """,
+                    (tenant_id,),
+                )
+            else:
+                cur.execute(
+                    """
+                    SELECT l.id, t.business_name, l.name, l.contact, l.notes,
+                           l.origin_domain, l.created_at
+                    FROM leads l
+                    JOIN tenants t ON t.id = l.tenant_id
+                    ORDER BY l.created_at DESC
+                    LIMIT 100
+                    """
+                )
+            return cur.fetchall()    
+            
