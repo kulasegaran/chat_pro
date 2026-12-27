@@ -191,7 +191,17 @@
               <option value="0">All Tenants</option>
             </select>
             <span id="faq-count" class="mono">0</span>
+            </div>
+        <div class="card-hdr">
+          <span>FAQs</span>
+          <div class="controls">
+            <select id="faq-filter">
+              <option value="0">All Tenants</option>
+            </select>
+            <span id="faq-count" class="mono">0</span>
+            <button type="button" class="secondary" onclick="exportFaqsCsv()">Export CSV</button>
           </div>
+        </div>    
         </div>
         <form class="faq-form" id="faq-form">
           <select id="faq-tenant-select" required></select>
@@ -242,6 +252,7 @@
     let cachedTenants = [];
     let cachedLeads = [];
     let cachedLedger = [];
+    let cachedFaqs = [];
 
     function getKey() {
       return sessionStorage.getItem(KEY_STORAGE) || "";
@@ -462,6 +473,7 @@
     }
 
     function renderFaqs(rows) {
+      cachedFaqs = rows;
       faqCount.textContent = rows.length;
       if (!rows.length) {
         faqsWrap.innerHTML = `<div class="empty">No FAQs found.</div>`;
@@ -567,13 +579,23 @@
       downloadCsv("chat_pro_leads.csv", headers, rows);
     }
 
-    function exportLedgerCsv() {
+    function exportLedgerCsv() 
+    {
       if (!cachedLedger.length) return alert("No ledger entries to export.");
       const headers = ["ID", "Business", "Type", "Delta", "Balance After", "Description", "When"];
       const rows = cachedLedger.map((r) => [
         r.id, r.business_name, r.entry_type, r.credits_delta, r.balance_after, r.description, r.created_at || ""
       ]);
       downloadCsv("chat_pro_usage_ledger.csv", headers, rows);
+    }
+
+    function exportFaqsCsv() {
+      if (!cachedFaqs.length) return alert("No FAQs to export.");
+      const headers = ["ID", "Business", "Question", "Answer", "Status"];
+      const rows = cachedFaqs.map((f) => [
+        f.id, f.business_name, f.question, f.answer, f.is_active ? "Active" : "Paused"
+      ]);
+      downloadCsv("chat_pro_faqs.csv", headers, rows);
     }
 
     async function toggleFaq(id, isActive) {
