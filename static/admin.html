@@ -117,7 +117,7 @@
     .neg { color: #991b1b; font-weight: 700; }
     .err { color: #b91c1c; font-weight: 600; padding: 10px 14px; }
     .empty { color: #64748b; padding: 12px 14px; }
-    .actions { display: flex; gap: 5px; white-space: nowrap; }
+    .actions { display: flex; gap: 5px; white-space: nowrap; flex-wrap: wrap; }
     #login-bar {
       max-width: 420px;
       margin: 80px auto;
@@ -129,6 +129,51 @@
       display: flex;
       flex-direction: column;
       gap: 10px;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 16px;
+    }
+    .modal {
+      width: 100%;
+      max-width: 480px;
+      background: #fff;
+      border-radius: 6px;
+      border-top: 3px solid #ea580c;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
+      overflow: hidden;
+    }
+    .modal-hdr {
+      padding: 12px 16px;
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 700;
+    }
+    .modal-body {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 11px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.3px; }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .modal-ftr {
+      padding: 12px 16px;
+      background: #f8fafc;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
     }
     .hidden { display: none !important; }
   </style>
@@ -219,6 +264,51 @@
     </main>
   </div>
 
+  <!-- Edit Tenant Modal -->
+  <div id="edit-modal" class="modal-backdrop hidden">
+    <form class="modal" id="edit-tenant-form">
+      <div class="modal-hdr">
+        <span id="edit-modal-title">Edit Tenant</span>
+        <button type="button" class="secondary" onclick="closeEditModal()">Close</button>
+      </div>
+      <div class="modal-body">
+        <input id="edit-id" type="hidden" />
+        <div class="field">
+          <label for="edit-biz">Business Name</label>
+          <input id="edit-biz" type="text" required />
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="edit-agent">Agent Name</label>
+            <input id="edit-agent" type="text" placeholder="e.g. Sam" />
+          </div>
+          <div class="field">
+            <label for="edit-color">Primary Color</label>
+            <input id="edit-color" type="text" placeholder="#ea580c" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="edit-greeting">Greeting Message</label>
+          <textarea id="edit-greeting" placeholder="Leave blank for default greeting..."></textarea>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="edit-contact">Support Contact</label>
+            <input id="edit-contact" type="text" placeholder="Email, phone, or URL" />
+          </div>
+          <div class="field">
+            <label for="edit-cost">Coins per Reply</label>
+            <input id="edit-cost" type="number" min="0" value="1" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-ftr">
+        <button type="button" class="secondary" onclick="closeEditModal()">Cancel</button>
+        <button type="submit">Save Changes</button>
+      </div>
+    </form>
+  </div>
+
   <script>
     const KEY_STORAGE = "chat_pro_admin_key";
     const LOW_COIN_THRESHOLD = 20;
@@ -239,6 +329,7 @@
     const leadCount = document.getElementById("lead-count");
     const faqCount = document.getElementById("faq-count");
     const ledgerCount = document.getElementById("ledger-count");
+    const editModal = document.getElementById("edit-modal");
 
     let cachedTenants = [];
     let cachedLeads = [];
@@ -352,6 +443,7 @@
                   <td class="mono">${t.coins_per_reply}</td>
                   <td><span class="badge ${t.is_active ? "ok" : "off"}">${t.is_active ? "Active" : "Paused"}</span></td>
                   <td class="actions">
+                    <button class="secondary" onclick="openEditModal(${t.id})">Edit</button>
                     <button class="secondary" onclick="copyEmbed('${esc(t.public_key)}')">Embed</button>
                     <button class="secondary" onclick="editDomains(${t.id})">Domains</button>
                     <button class="secondary" onclick="topupCoins(${t.id})">+ Coins</button>
@@ -365,6 +457,24 @@
           </tbody>
         </table>
       `;
+    }
+
+    function openEditModal(tenantId) {
+      const t = cachedTenants.find((x) => x.id === tenantId);
+      if (!t) return;
+      document.getElementById("edit-modal-title").textContent = `Edit Tenant #${t.id}`;
+      document.getElementById("edit-id").value = t.id;
+      document.getElementById("edit-biz").value = t.business_name || "";
+      document.getElementById("edit-agent").value = t.assistant_name || "";
+      document.getElementById("edit-color").value = t.primary_color || "#ea580c";
+      document.getElementById("edit-greeting").value = t.greeting_message || "";
+      document.getElementById("edit-contact").value = t.support_contact || "";
+      document.getElementById("edit-cost").value = t.coins_per_reply ?? 1;
+      editModal.classList.remove("hidden");
+    }
+
+    function closeEditModal() {
+      editModal.classList.add("hidden");
     }
 
     async function copyEmbed(publicKey) {
@@ -647,6 +757,28 @@
       loadAll();
     });
 
+    document.getElementById("edit-tenant-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = Number(document.getElementById("edit-id").value);
+      const payload = {
+        business_name: document.getElementById("edit-biz").value.trim(),
+        assistant_name: document.getElementById("edit-agent").value.trim(),
+        primary_color: document.getElementById("edit-color").value.trim() || "#ea580c",
+        greeting_message: document.getElementById("edit-greeting").value.trim(),
+        support_contact: document.getElementById("edit-contact").value.trim(),
+        coins_per_reply: Number(document.getElementById("edit-cost").value || 0),
+      };
+      if (!payload.business_name) return;
+
+      await apiFetch(`/api/admin/tenants/${id}/update`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      closeEditModal();
+      loadAll();
+    });
+
     document.getElementById("faq-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const tenant_id = Number(faqTenantSelect.value);
@@ -684,6 +816,10 @@
       sessionStorage.removeItem(KEY_STORAGE);
       keyInput.value = "";
       showLogin();
+    });
+
+    editModal.addEventListener("click", (e) => {
+      if (e.target === editModal) closeEditModal();
     });
 
     if (getKey()) {
