@@ -191,17 +191,8 @@
               <option value="0">All Tenants</option>
             </select>
             <span id="faq-count" class="mono">0</span>
-            </div>
-        <div class="card-hdr">
-          <span>FAQs</span>
-          <div class="controls">
-            <select id="faq-filter">
-              <option value="0">All Tenants</option>
-            </select>
-            <span id="faq-count" class="mono">0</span>
             <button type="button" class="secondary" onclick="exportFaqsCsv()">Export CSV</button>
           </div>
-        </div>    
         </div>
         <form class="faq-form" id="faq-form">
           <select id="faq-tenant-select" required></select>
@@ -579,8 +570,7 @@
       downloadCsv("chat_pro_leads.csv", headers, rows);
     }
 
-    function exportLedgerCsv() 
-    {
+    function exportLedgerCsv() {
       if (!cachedLedger.length) return alert("No ledger entries to export.");
       const headers = ["ID", "Business", "Type", "Delta", "Balance After", "Description", "When"];
       const rows = cachedLedger.map((r) => [
