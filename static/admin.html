@@ -24,7 +24,7 @@
     }
     .brand { font-weight: 700; font-size: 15px; color: #ea580c; letter-spacing: 0.2px; }
     .controls { display: flex; align-items: center; gap: 8px; }
-    input, select, button {
+    input, select, textarea, button {
       font-family: inherit;
       font-size: 12px;
       padding: 6px 10px;
@@ -32,6 +32,7 @@
       border: 1px solid #cbd5e1;
       background: #fff;
     }
+    textarea { resize: vertical; min-height: 36px; }
     button {
       background: #ea580c;
       color: #fff;
@@ -58,6 +59,15 @@
       justify-content: space-between;
       font-weight: 700;
       font-size: 13px;
+    }
+    .faq-form {
+      display: grid;
+      grid-template-columns: 180px 1fr 1.4fr auto;
+      gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1px solid #e2e8f0;
+      background: #fff7ed;
+      align-items: start;
     }
     table { width: 100%; border-collapse: collapse; }
     th, td {
@@ -149,6 +159,25 @@
         </div>
         <div id="leads-wrap"></div>
       </section>
+
+      <section class="card">
+        <div class="card-hdr">
+          <span>FAQs</span>
+          <div class="controls">
+            <select id="faq-filter">
+              <option value="0">All Tenants</option>
+            </select>
+            <span id="faq-count" class="mono">0</span>
+          </div>
+        </div>
+        <form class="faq-form" id="faq-form">
+          <select id="faq-tenant-select" required></select>
+          <input id="faq-question" type="text" placeholder="Question (e.g. What are your hours?)" required />
+          <textarea id="faq-answer" placeholder="Official answer..." required></textarea>
+          <button type="submit">Add FAQ</button>
+        </form>
+        <div id="faqs-wrap"></div>
+      </section>
     </main>
   </div>
 
@@ -160,9 +189,13 @@
     const loginErr = document.getElementById("login-err");
     const tenantsWrap = document.getElementById("tenants-wrap");
     const leadsWrap = document.getElementById("leads-wrap");
+    const faqsWrap = document.getElementById("faqs-wrap");
     const tenantFilter = document.getElementById("tenant-filter");
+    const faqFilter = document.getElementById("faq-filter");
+    const faqTenantSelect = document.getElementById("faq-tenant-select");
     const tenantCount = document.getElementById("tenant-count");
     const leadCount = document.getElementById("lead-count");
+    const faqCount = document.getElementById("faq-count");
 
     function getKey() {
       return sessionStorage.getItem(KEY_STORAGE) || "";
@@ -176,10 +209,9 @@
         .replace(/"/g, "&quot;");
     }
 
-    async function apiGet(path) {
-      const res = await fetch(path, {
-        headers: { "X-Admin-Key": getKey() },
-      });
+    async function apiFetch(path, options = {}) {
+      const headers = { "X-Admin-Key": getKey(), ...(options.headers || {}) };
+      const res = await fetch(path, { ...options, headers });
       if (res.status === 401) {
         sessionStorage.removeItem(KEY_STORAGE);
         showLogin("Invalid admin key.");
@@ -208,12 +240,19 @@
 
     function renderTenants(rows) {
       tenantCount.textContent = rows.length;
-      const currentFilter = tenantFilter.value;
-      tenantFilter.innerHTML = `<option value="0">All Tenants</option>` +
+      const curLeadFilter = tenantFilter.value;
+      const curFaqFilter = faqFilter.value;
+      const curFaqTenant = faqTenantSelect.value;
+
+      const optionsHtml = `<option value="0">All Tenants</option>` +
         rows.map((t) => `<option value="${t.id}">${esc(t.business_name)}</option>`).join("");
-      if ([...tenantFilter.options].some((o) => o.value === currentFilter)) {
-        tenantFilter.value = currentFilter;
-      }
+      tenantFilter.innerHTML = optionsHtml;
+      faqFilter.innerHTML = optionsHtml;
+      faqTenantSelect.innerHTML = rows.map((t) => `<option value="${t.id}">${esc(t.business_name)}</option>`).join("");
+
+      if ([...tenantFilter.options].some((o) => o.value === curLeadFilter)) tenantFilter.value = curLeadFilter;
+      if ([...faqFilter.options].some((o) => o.value === curFaqFilter)) faqFilter.value = curFaqFilter;
+      if ([...faqTenantSelect.options].some((o) => o.value === curFaqTenant)) faqTenantSelect.value = curFaqTenant;
 
       if (!rows.length) {
         tenantsWrap.innerHTML = `<div class="empty">No tenants found.</div>`;
@@ -290,18 +329,85 @@
       `;
     }
 
+    function renderFaqs(rows) {
+      faqCount.textContent = rows.length;
+      if (!rows.length) {
+        faqsWrap.innerHTML = `<div class="empty">No FAQs found.</div>`;
+        return;
+      }
+      faqsWrap.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Business</th>
+              <th>Question</th>
+              <th>Answer</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map((f) => `
+              <tr>
+                <td class="mono">${f.id}</td>
+                <td>${esc(f.business_name)}</td>
+                <td><strong>${esc(f.question)}</strong></td>
+                <td>${esc(f.answer)}</td>
+                <td><span class="badge ${f.is_active ? "ok" : "off"}">${f.is_active ? "Active" : "Paused"}</span></td>
+                <td>
+                  <button class="secondary" onclick="toggleFaq(${f.id}, ${!f.is_active})">
+                    ${f.is_active ? "Pause" : "Activate"}
+                  </button>
+                </td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    async function toggleFaq(id, isActive) {
+      await apiFetch(`/api/admin/faqs/${id}/toggle`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ is_active: isActive }),
+      });
+      loadAll();
+    }
+
     async function loadAll() {
       try {
-        const tid = Number(tenantFilter.value || 0);
-        const [tenants, leads] = await Promise.all([
-          apiGet("/api/admin/tenants"),
-          apiGet(`/api/admin/leads${tid > 0 ? `?tenant_id=${tid}` : ""}`),
+        const lid = Number(tenantFilter.value || 0);
+        const fid = Number(faqFilter.value || 0);
+        const [tenants, leads, faqs] = await Promise.all([
+          apiFetch("/api/admin/tenants"),
+          apiFetch(`/api/admin/leads${lid > 0 ? `?tenant_id=${lid}` : ""}`),
+          apiFetch(`/api/admin/faqs${fid > 0 ? `?tenant_id=${fid}` : ""}`),
         ]);
         showApp();
         renderTenants(tenants);
         renderLeads(leads);
+        renderFaqs(faqs);
       } catch (_) {}
     }
+
+    document.getElementById("faq-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const tenant_id = Number(faqTenantSelect.value);
+      const question = document.getElementById("faq-question").value.trim();
+      const answer = document.getElementById("faq-answer").value.trim();
+      if (!tenant_id || !question || !answer) return;
+
+      await apiFetch("/api/admin/faqs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tenant_id, question, answer, is_active: true }),
+      });
+      document.getElementById("faq-question").value = "";
+      document.getElementById("faq-answer").value = "";
+      loadAll();
+    });
 
     document.getElementById("login-btn").addEventListener("click", () => {
       const val = keyInput.value.trim();
@@ -316,6 +422,7 @@
 
     document.getElementById("refresh-btn").addEventListener("click", loadAll);
     tenantFilter.addEventListener("change", loadAll);
+    faqFilter.addEventListener("change", loadAll);
 
     document.getElementById("logout-btn").addEventListener("click", () => {
       sessionStorage.removeItem(KEY_STORAGE);
