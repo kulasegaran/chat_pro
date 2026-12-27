@@ -111,7 +111,10 @@
       font-weight: 600;
     }
     .ok { background: #dcfce7; color: #166534; }
+    .warn { background: #fef3c7; color: #92400e; }
     .off { background: #fee2e2; color: #991b1b; }
+    .pos { color: #166534; font-weight: 700; }
+    .neg { color: #991b1b; font-weight: 700; }
     .err { color: #b91c1c; font-weight: 600; padding: 10px 14px; }
     .empty { color: #64748b; padding: 12px 14px; }
     .actions { display: flex; gap: 5px; white-space: nowrap; }
@@ -197,11 +200,26 @@
         </form>
         <div id="faqs-wrap"></div>
       </section>
+
+      <section class="card">
+        <div class="card-hdr">
+          <span>Usage Ledger</span>
+          <div class="controls">
+            <select id="ledger-filter">
+              <option value="0">All Tenants</option>
+            </select>
+            <span id="ledger-count" class="mono">0</span>
+          </div>
+        </div>
+        <div id="ledger-wrap"></div>
+      </section>
     </main>
   </div>
 
   <script>
     const KEY_STORAGE = "chat_pro_admin_key";
+    const LOW_COIN_THRESHOLD = 20;
+
     const loginBar = document.getElementById("login-bar");
     const app = document.getElementById("app");
     const keyInput = document.getElementById("admin-key-input");
@@ -209,12 +227,15 @@
     const tenantsWrap = document.getElementById("tenants-wrap");
     const leadsWrap = document.getElementById("leads-wrap");
     const faqsWrap = document.getElementById("faqs-wrap");
+    const ledgerWrap = document.getElementById("ledger-wrap");
     const tenantFilter = document.getElementById("tenant-filter");
     const faqFilter = document.getElementById("faq-filter");
+    const ledgerFilter = document.getElementById("ledger-filter");
     const faqTenantSelect = document.getElementById("faq-tenant-select");
     const tenantCount = document.getElementById("tenant-count");
     const leadCount = document.getElementById("lead-count");
     const faqCount = document.getElementById("faq-count");
+    const ledgerCount = document.getElementById("ledger-count");
 
     let cachedTenants = [];
 
@@ -268,16 +289,19 @@
       tenantCount.textContent = rows.length;
       const curLeadFilter = tenantFilter.value;
       const curFaqFilter = faqFilter.value;
+      const curLedgerFilter = ledgerFilter.value;
       const curFaqTenant = faqTenantSelect.value;
 
       const optionsHtml = `<option value="0">All Tenants</option>` +
         rows.map((t) => `<option value="${t.id}">${esc(t.business_name)}</option>`).join("");
       tenantFilter.innerHTML = optionsHtml;
       faqFilter.innerHTML = optionsHtml;
+      ledgerFilter.innerHTML = optionsHtml;
       faqTenantSelect.innerHTML = rows.map((t) => `<option value="${t.id}">${esc(t.business_name)}</option>`).join("");
 
       if ([...tenantFilter.options].some((o) => o.value === curLeadFilter)) tenantFilter.value = curLeadFilter;
       if ([...faqFilter.options].some((o) => o.value === curFaqFilter)) faqFilter.value = curFaqFilter;
+      if ([...ledgerFilter.options].some((o) => o.value === curLedgerFilter)) ledgerFilter.value = curLedgerFilter;
       if ([...faqTenantSelect.options].some((o) => o.value === curFaqTenant)) faqTenantSelect.value = curFaqTenant;
 
       if (!rows.length) {
@@ -305,6 +329,11 @@
               const domains = (t.allowed_domains || []).length
                 ? t.allowed_domains.join(", ")
                 : "Any (unrestricted)";
+              const coinFlag = t.tokens_remaining <= 0
+                ? ` <span class="badge off">Empty</span>`
+                : t.tokens_remaining < LOW_COIN_THRESHOLD
+                  ? ` <span class="badge warn">Low</span>`
+                  : "";
               return `
                 <tr>
                   <td class="mono">${t.id}</td>
@@ -313,7 +342,7 @@
                   <td>${esc(t.assistant_name)}</td>
                   <td class="mono"><span class="swatch" style="background:${esc(t.primary_color)}"></span>${esc(t.primary_color)}</td>
                   <td class="mono">${esc(domains)}</td>
-                  <td class="mono"><strong>${t.tokens_remaining}</strong></td>
+                  <td class="mono"><strong>${t.tokens_remaining}</strong>${coinFlag}</td>
                   <td class="mono">${t.coins_per_reply}</td>
                   <td><span class="badge ${t.is_active ? "ok" : "off"}">${t.is_active ? "Active" : "Paused"}</span></td>
                   <td class="actions">
@@ -465,6 +494,47 @@
       `;
     }
 
+    function renderLedger(rows) {
+      ledgerCount.textContent = rows.length;
+      if (!rows.length) {
+        ledgerWrap.innerHTML = `<div class="empty">No ledger entries yet.</div>`;
+        return;
+      }
+      ledgerWrap.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Business</th>
+              <th>Type</th>
+              <th>Delta</th>
+              <th>Balance</th>
+              <th>Description</th>
+              <th>When</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map((r) => {
+              const dt = r.created_at ? new Date(r.created_at).toLocaleString() : "";
+              const isPos = r.credits_delta > 0;
+              const deltaText = isPos ? `+${r.credits_delta}` : `${r.credits_delta}`;
+              return `
+                <tr>
+                  <td class="mono">${r.id}</td>
+                  <td>${esc(r.business_name)}</td>
+                  <td><span class="badge ${isPos ? "ok" : "warn"}">${esc(r.entry_type)}</span></td>
+                  <td class="mono ${isPos ? "pos" : "neg"}">${deltaText}</td>
+                  <td class="mono"><strong>${r.balance_after}</strong></td>
+                  <td>${esc(r.description)}</td>
+                  <td class="mono">${esc(dt)}</td>
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
     async function toggleFaq(id, isActive) {
       await apiFetch(`/api/admin/faqs/${id}/toggle`, {
         method: "POST",
@@ -478,15 +548,18 @@
       try {
         const lid = Number(tenantFilter.value || 0);
         const fid = Number(faqFilter.value || 0);
-        const [tenants, leads, faqs] = await Promise.all([
+        const lgid = Number(ledgerFilter.value || 0);
+        const [tenants, leads, faqs, ledger] = await Promise.all([
           apiFetch("/api/admin/tenants"),
           apiFetch(`/api/admin/leads${lid > 0 ? `?tenant_id=${lid}` : ""}`),
           apiFetch(`/api/admin/faqs${fid > 0 ? `?tenant_id=${fid}` : ""}`),
+          apiFetch(`/api/admin/ledger${lgid > 0 ? `?tenant_id=${lgid}` : ""}`),
         ]);
         showApp();
         renderTenants(tenants);
         renderLeads(leads);
         renderFaqs(faqs);
+        renderLedger(ledger);
       } catch (_) {}
     }
 
@@ -552,6 +625,7 @@
     document.getElementById("refresh-btn").addEventListener("click", loadAll);
     tenantFilter.addEventListener("change", loadAll);
     faqFilter.addEventListener("change", loadAll);
+    ledgerFilter.addEventListener("change", loadAll);
 
     document.getElementById("logout-btn").addEventListener("click", () => {
       sessionStorage.removeItem(KEY_STORAGE);
