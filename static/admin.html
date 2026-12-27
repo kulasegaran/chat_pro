@@ -317,8 +317,12 @@
                   <td class="mono">${t.coins_per_reply}</td>
                   <td><span class="badge ${t.is_active ? "ok" : "off"}">${t.is_active ? "Active" : "Paused"}</span></td>
                   <td class="actions">
+                    <button class="secondary" onclick="copyEmbed('${esc(t.public_key)}')">Embed</button>
                     <button class="secondary" onclick="editDomains(${t.id})">Domains</button>
                     <button class="secondary" onclick="topupCoins(${t.id})">+ Coins</button>
+                    <button class="secondary" onclick="toggleTenant(${t.id}, ${!t.is_active})">
+                      ${t.is_active ? "Pause" : "Activate"}
+                    </button>
                   </td>
                 </tr>
               `;
@@ -326,6 +330,17 @@
           </tbody>
         </table>
       `;
+    }
+
+    async function copyEmbed(publicKey) {
+      const origin = window.location.origin;
+      const snippet = `<script src="${origin}/widget.js" data-tenant="${publicKey}"><\/script>`;
+      try {
+        await navigator.clipboard.writeText(snippet);
+        alert(`Copied embed code:\n\n${snippet}`);
+      } catch (_) {
+        prompt("Copy this embed code:", snippet);
+      }
     }
 
     async function editDomains(tenantId) {
@@ -360,6 +375,15 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ credits, description: "Admin dashboard top-up" }),
+      });
+      loadAll();
+    }
+
+    async function toggleTenant(tenantId, isActive) {
+      await apiFetch(`/api/admin/tenants/${tenantId}/toggle`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ is_active: isActive }),
       });
       loadAll();
     }
