@@ -474,6 +474,7 @@
                     <button class="secondary" onclick="editDomains(${t.id})">Domains</button>
                     <button class="secondary" onclick="topupCoins(${t.id})">+ Coins</button>
                     <button class="secondary" onclick="toggleTenant(${t.id}, ${!t.is_active})">
+                    <button class="secondary" onclick="setPortalLogin(${t.id})">Portal Login</button>  
                       ${t.is_active ? "Pause" : "Activate"}
                     </button>
                   </td>
@@ -545,6 +546,33 @@
       });
       loadAll();
     }
+
+    async function setPortalLogin(tenantId) {
+  const t = cachedTenants.find((x) => x.id === tenantId);
+  if (!t) return;
+  const email = prompt(`Portal email for ${t.business_name}:`, t.portal_email || "");
+  if (email === null) return;
+  const cleanEmail = email.trim();
+  if (!cleanEmail) return alert("Portal email cannot be empty.");
+
+  const password = prompt(
+    `Set portal password for ${cleanEmail} (leave blank to keep existing password):`,
+    ""
+  );
+  if (password === null) return;
+
+  await apiFetch(`/api/admin/tenants/${tenantId}/portal-access`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      portal_email: cleanEmail,
+      portal_password: password.trim(),
+    }),
+  });
+  alert(`Portal login updated for ${t.business_name}.\n\nURL: ${window.location.origin}/portal\nEmail: ${cleanEmail}`);
+  loadAll();
+}
+
 
     async function topupCoins(tenantId) {
       const t = cachedTenants.find((x) => x.id === tenantId);
