@@ -56,6 +56,10 @@ class FaqCreateRequest(BaseModel):
 class FaqToggleRequest(BaseModel):
     is_active: bool
 
+class FaqUpdateRequest(BaseModel):
+    question: str
+    answer: str
+
 class TenantCreateRequest(BaseModel):
     business_name: str
     assistant_name: str = ""
@@ -519,6 +523,31 @@ def admin_toggle_faq(faq_id: int, payload: FaqToggleRequest, request: Request):
                 raise HTTPException(status_code=404, detail="FAQ not found.")
         conn.commit()
     return {"status": "ok", "id": faq_id, "is_active": payload.is_active}
+
+@app.post("/api/admin/faqs/{faq_id}/update")
+def admin_update_faq(faq_id: int, payload: FaqUpdateRequest, request: Request):
+    verify_admin(request)
+    question = payload.question.strip()
+    answer = payload.answer.strip()
+    if not question or not answer:
+        raise HTTPException(status_code=400, detail="Question and answer are required.")
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE faqs
+                SET question = %s,
+                    answer = %s
+                WHERE id = %s
+                RETURNING id
+                """,
+                (question, answer, faq_id),
+            )
+            if not cur.fetchone():
+                raise HTTPException(status_code=404, detail="FAQ not found.")
+        conn.commit()
+    return {"status": "ok", "id": faq_id}
 
 @app.post("/api/admin/tenants")
 def admin_create_tenant(payload: TenantCreateRequest, request: Request):
