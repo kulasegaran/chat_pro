@@ -469,14 +469,12 @@
                   <td class="mono">${t.coins_per_reply}</td>
                   <td><span class="badge ${t.is_active ? "ok" : "off"}">${t.is_active ? "Active" : "Paused"}</span></td>
                   <td class="actions">
-                    <button class="secondary" onclick="openEditModal(${t.id})">Edit</button>
-                    <button class="secondary" onclick="copyEmbed('${esc(t.public_key)}')">Embed</button>
-                    <button class="secondary" onclick="editDomains(${t.id})">Domains</button>
-                    <button class="secondary" onclick="topupCoins(${t.id})">+ Coins</button>
-                    <button class="secondary" onclick="toggleTenant(${t.id}, ${!t.is_active})">
-                    <button class="secondary" onclick="setPortalLogin(${t.id})">Portal Login</button>  
-                      ${t.is_active ? "Pause" : "Activate"}
-                    </button>
+                  <button class="secondary" onclick="openEditModal(${t.id})">Edit</button>
+                  <button class="secondary" onclick="copyEmbed('${esc(t.public_key)}')">Embed</button>
+                  <button class="secondary" onclick="editDomains(${t.id})">Domains</button>
+                  <button class="secondary" onclick="setPortalLogin(${t.id})">Portal Login</button>
+                  <button class="secondary" onclick="topupCoins(${t.id})">+ Coins</button>
+                  <button class="secondary" onclick="toggleTenant(${t.id}, ${!t.is_active})">${t.is_active ? "Pause" : "Activate"}</button>
                   </td>
                 </tr>
               `;
