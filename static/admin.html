@@ -309,6 +309,31 @@
     </form>
   </div>
 
+  <!-- Edit FAQ Modal -->
+  <div id="edit-faq-modal" class="modal-backdrop hidden">
+    <form class="modal" id="edit-faq-form">
+      <div class="modal-hdr">
+        <span id="edit-faq-modal-title">Edit FAQ</span>
+        <button type="button" class="secondary" onclick="closeEditFaqModal()">Close</button>
+      </div>
+      <div class="modal-body">
+        <input id="edit-faq-id" type="hidden" />
+        <div class="field">
+          <label for="edit-faq-question">Question</label>
+          <input id="edit-faq-question" type="text" required />
+        </div>
+        <div class="field">
+          <label for="edit-faq-answer">Answer</label>
+          <textarea id="edit-faq-answer" rows="5" required></textarea>
+        </div>
+      </div>
+      <div class="modal-ftr">
+        <button type="button" class="secondary" onclick="closeEditFaqModal()">Cancel</button>
+        <button type="submit">Save Changes</button>
+      </div>
+    </form>
+  </div>
+
   <script>
     const KEY_STORAGE = "chat_pro_admin_key";
     const LOW_COIN_THRESHOLD = 20;
@@ -330,6 +355,7 @@
     const faqCount = document.getElementById("faq-count");
     const ledgerCount = document.getElementById("ledger-count");
     const editModal = document.getElementById("edit-modal");
+    const editFaqModal = document.getElementById("edit-faq-modal");
 
     let cachedTenants = [];
     let cachedLeads = [];
@@ -477,6 +503,20 @@
       editModal.classList.add("hidden");
     }
 
+    function openEditFaqModal(faqId) {
+      const f = cachedFaqs.find((x) => x.id === faqId);
+      if (!f) return;
+      document.getElementById("edit-faq-modal-title").textContent = `Edit FAQ #${f.id} (${f.business_name})`;
+      document.getElementById("edit-faq-id").value = f.id;
+      document.getElementById("edit-faq-question").value = f.question || "";
+      document.getElementById("edit-faq-answer").value = f.answer || "";
+      editFaqModal.classList.remove("hidden");
+    }
+
+    function closeEditFaqModal() {
+      editFaqModal.classList.add("hidden");
+    }
+
     async function copyEmbed(publicKey) {
       const origin = window.location.origin;
       const snippet = `<script src="${origin}/widget.js" data-tenant="${publicKey}"><\/script>`;
@@ -574,10 +614,21 @@
     }
 
     function renderFaqs(rows) {
-      cachedFaqs = rows;
-      faqCount.textContent = rows.length;
-      if (!rows.length) {
-        faqsWrap.innerHTML = `<div class="empty">No FAQs found.</div>`;
+      const selectedTid = Number(faqFilter.value || 0);
+      const selectedTenant = cachedTenants.find((t) => Number(t.id) === selectedTid);
+      const filtered = selectedTid > 0
+        ? rows.filter((f) => {
+            if (f.tenant_id !== undefined && f.tenant_id !== null) {
+              return Number(f.tenant_id) === selectedTid;
+            }
+            return selectedTenant ? f.business_name === selectedTenant.business_name : true;
+          })
+        : rows;
+
+      cachedFaqs = filtered;
+      faqCount.textContent = filtered.length;
+      if (!filtered.length) {
+        faqsWrap.innerHTML = `<div class="empty">No FAQs found for the selected tenant.</div>`;
         return;
       }
       faqsWrap.innerHTML = `
@@ -589,18 +640,19 @@
               <th>Question</th>
               <th>Answer</th>
               <th>Status</th>
-              <th>Action</th>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody>
-            ${rows.map((f) => `
+            ${filtered.map((f) => `
               <tr>
                 <td class="mono">${f.id}</td>
                 <td>${esc(f.business_name)}</td>
                 <td><strong>${esc(f.question)}</strong></td>
                 <td>${esc(f.answer)}</td>
                 <td><span class="badge ${f.is_active ? "ok" : "off"}">${f.is_active ? "Active" : "Paused"}</span></td>
-                <td>
+                <td class="actions">
+                  <button class="secondary" onclick="openEditFaqModal(${f.id})">Edit</button>
                   <button class="secondary" onclick="toggleFaq(${f.id}, ${!f.is_active})">
                     ${f.is_active ? "Pause" : "Activate"}
                   </button>
@@ -779,6 +831,22 @@
       loadAll();
     });
 
+    document.getElementById("edit-faq-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = Number(document.getElementById("edit-faq-id").value);
+      const question = document.getElementById("edit-faq-question").value.trim();
+      const answer = document.getElementById("edit-faq-answer").value.trim();
+      if (!id || !question || !answer) return;
+
+      await apiFetch(`/api/admin/faqs/${id}/update`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question, answer }),
+      });
+      closeEditFaqModal();
+      loadAll();
+    });
+
     document.getElementById("faq-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const tenant_id = Number(faqTenantSelect.value);
@@ -820,6 +888,10 @@
 
     editModal.addEventListener("click", (e) => {
       if (e.target === editModal) closeEditModal();
+    });
+
+    editFaqModal.addEventListener("click", (e) => {
+      if (e.target === editFaqModal) closeEditFaqModal();
     });
 
     if (getKey()) {
