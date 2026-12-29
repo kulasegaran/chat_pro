@@ -1,3 +1,8 @@
+
+import hashlib
+import hmac
+from datetime import datetime, timedelta, timezone
+
 import os
 import secrets
 from urllib.parse import urlparse
@@ -89,6 +94,37 @@ class TenantUpdateRequest(BaseModel):
     greeting_message: str = ""
     support_contact: str = ""
     coins_per_reply: int = 1
+
+class TenantPortalAccessRequest(BaseModel):
+    portal_email: str
+    portal_password: str = ""  # Leave blank to keep existing password when updating email
+
+
+class PortalLoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class PortalFaqCreateRequest(BaseModel):
+    question: str
+    answer: str
+    is_active: bool = True
+
+
+class PortalFaqUpdateRequest(BaseModel):
+    question: str
+    answer: str
+
+
+class PortalFaqToggleRequest(BaseModel):
+    is_active: bool
+
+
+class PortalBrandingRequest(BaseModel):
+    assistant_name: str = ""
+    primary_color: str = "#ea580c"
+    greeting_message: str = ""
+    support_contact: str = ""
 
 def extract_domain(request: Request) -> str:
     raw = request.headers.get("origin") or request.headers.get("referer") or ""
@@ -401,6 +437,66 @@ def verify_admin(request: Request):
     if not ADMIN_KEY or key != ADMIN_KEY:
         raise HTTPException(status_code=401, detail="Invalid or missing admin key.")
 
+def hash_password(password: str) -> str:
+    salt = secrets.token_hex(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000)
+    return f"{salt}${dk.hex()}"
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    if not stored_hash or "$" not in stored_hash:
+        return False
+    salt, expected_hex = stored_hash.split("$", 1)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000)
+    return hmac.compare_digest(dk.hex(), expected_hex)
+
+
+def get_portal_tenant_id(request: Request) -> int:
+    token = request.headers.get("X-Portal-Token", "").strip()
+    if not token:
+        raise HTTPException(status_code=401, detail="Missing portal session token.")
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT s.tenant_id
+                FROM tenant_sessions s
+                JOIN tenants t ON t.id = s.tenant_id
+                WHERE s.token = %s AND s.expires_at > NOW() AND t.is_active = TRUE
+                """,
+                (token,),
+            )
+            row = cur.fetchone()
+            if not row:
+                raise HTTPException(status_code=401, detail="Session expired or invalid. Please sign in again.")
+            return int(row["tenant_id"])
+
+
+@app.post("/api/admin/tenants/{tenant_id}/portal-access")
+def admin_set_portal_access(tenant_id: int, payload: TenantPortalAccessRequest, request: Request):
+    verify_admin(request)
+    email = payload.portal_email.strip().lower()
+    password = payload.portal_password.strip()
+    if not email:
+        raise HTTPException(status_code=400, detail="Portal email is required.")
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id, portal_password_hash FROM tenants WHERE id = %s", (tenant_id,))
+            existing = cur.fetchone()
+            if not existing:
+                raise HTTPException(status_code=404, detail="Tenant not found.")
+
+            pw_hash = hash_password(password) if password else existing["portal_password_hash"]
+            if not pw_hash:
+                raise HTTPException(status_code=400, detail="Password is required when setting up portal access.")
+
+            cur.execute(
+                "UPDATE tenants SET portal_email = %s, portal_password_hash = %s WHERE id = %s",
+                (email, pw_hash, tenant_id),
+            )
+        conn.commit()
+    return {"status": "ok", "id": tenant_id, "portal_email": email}
 
 @app.get("/admin")
 def serve_admin():
@@ -737,4 +833,258 @@ def admin_update_tenant(tenant_id: int, payload: TenantUpdateRequest, request: R
                 raise HTTPException(status_code=404, detail="Tenant not found.")
         conn.commit()
     return {"status": "ok", "id": tenant_id}
-                
+
+@app.get("/portal")
+def serve_portal():
+    return FileResponse("static/portal.html")
+
+
+@app.post("/api/portal/login")
+def portal_login(payload: PortalLoginRequest):
+    email = payload.email.strip().lower()
+    password = payload.password.strip()
+    if not email or not password:
+        raise HTTPException(status_code=400, detail="Email and password are required.")
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT id, business_name, portal_password_hash, is_active
+                FROM tenants
+                WHERE LOWER(portal_email) = %s
+                """,
+                (email,),
+            )
+            tenant = cur.fetchone()
+            if not tenant or not tenant["is_active"] or not verify_password(password, tenant["portal_password_hash"]):
+                raise HTTPException(status_code=401, detail="Invalid email or password.")
+
+            token = secrets.token_urlsafe(32)
+            expires_at = datetime.now(timezone.utc) + timedelta(days=7)
+            cur.execute(
+                """
+                INSERT INTO tenant_sessions (token, tenant_id, expires_at)
+                VALUES (%s, %s, %s)
+                """,
+                (token, tenant["id"], expires_at),
+            )
+        conn.commit()
+
+    return {"token": token, "business_name": tenant["business_name"]}
+
+
+@app.post("/api/portal/logout")
+def portal_logout(request: Request):
+    token = request.headers.get("X-Portal-Token", "").strip()
+    if token:
+        with get_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("DELETE FROM tenant_sessions WHERE token = %s", (token,))
+            conn.commit()
+    return {"status": "ok"}
+
+
+@app.get("/api/portal/me")
+def portal_me(request: Request):
+    tenant_id = get_portal_tenant_id(request)
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT id, public_key, business_name, assistant_name,
+                       primary_color, greeting_message, support_contact,
+                       tokens_remaining, coins_per_reply, portal_email
+                FROM tenants
+                WHERE id = %s
+                """,
+                (tenant_id,),
+            )
+            return cur.fetchone()
+
+
+@app.post("/api/portal/branding")
+def portal_update_branding(payload: PortalBrandingRequest, request: Request):
+    tenant_id = get_portal_tenant_id(request)
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE tenants
+                SET assistant_name = %s,
+                    primary_color = %s,
+                    greeting_message = %s,
+                    support_contact = %s
+                WHERE id = %s
+                RETURNING id
+                """,
+                (
+                    payload.assistant_name.strip(),
+                    payload.primary_color.strip() or "#ea580c",
+                    payload.greeting_message.strip(),
+                    payload.support_contact.strip(),
+                    tenant_id,
+                ),
+            )
+        conn.commit()
+    return {"status": "ok"}
+
+
+@app.get("/api/portal/sessions")
+def portal_list_sessions(request: Request):
+    tenant_id = get_portal_tenant_id(request)
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT s.id, s.origin_domain, s.created_at,
+                       COUNT(m.id) AS message_count,
+                       MAX(m.created_at) AS last_message_at
+                FROM chat_sessions s
+                LEFT JOIN chat_messages m ON m.session_id = s.id
+                WHERE s.tenant_id = %s
+                GROUP BY s.id
+                ORDER BY s.id DESC
+                LIMIT 100
+                """,
+                (tenant_id,),
+            )
+            return cur.fetchall()
+
+
+@app.get("/api/portal/sessions/{session_id}/messages")
+def portal_session_messages(session_id: int, request: Request):
+    tenant_id = get_portal_tenant_id(request)
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT id FROM chat_sessions WHERE id = %s AND tenant_id = %s",
+                (session_id, tenant_id),
+            )
+            if not cur.fetchone():
+                raise HTTPException(status_code=404, detail="Session not found.")
+            cur.execute(
+                """
+                SELECT id, role, content, tokens_used, created_at
+                FROM chat_messages
+                WHERE session_id = %s
+                ORDER BY id ASC
+                """,
+                (session_id,),
+            )
+            return cur.fetchall()
+
+
+@app.get("/api/portal/leads")
+def portal_list_leads(request: Request):
+    tenant_id = get_portal_tenant_id(request)
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT id, name, contact, notes, origin_domain, created_at
+                FROM leads
+                WHERE tenant_id = %s
+                ORDER BY created_at DESC
+                LIMIT 200
+                """,
+                (tenant_id,),
+            )
+            return cur.fetchall()
+
+
+@app.get("/api/portal/faqs")
+def portal_list_faqs(request: Request):
+    tenant_id = get_portal_tenant_id(request)
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT id, question, answer, is_active
+                FROM faqs
+                WHERE tenant_id = %s
+                ORDER BY id DESC
+                """,
+                (tenant_id,),
+            )
+            return cur.fetchall()
+
+
+@app.post("/api/portal/faqs")
+def portal_create_faq(payload: PortalFaqCreateRequest, request: Request):
+    tenant_id = get_portal_tenant_id(request)
+    question = payload.question.strip()
+    answer = payload.answer.strip()
+    if not question or not answer:
+        raise HTTPException(status_code=400, detail="Question and answer are required.")
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO faqs (tenant_id, question, answer, is_active)
+                VALUES (%s, %s, %s, %s)
+                RETURNING id
+                """,
+                (tenant_id, question, answer, payload.is_active),
+            )
+            faq_id = cur.fetchone()["id"]
+        conn.commit()
+    return {"status": "ok", "id": faq_id}
+
+
+@app.post("/api/portal/faqs/{faq_id}/update")
+def portal_update_faq(faq_id: int, payload: PortalFaqUpdateRequest, request: Request):
+    tenant_id = get_portal_tenant_id(request)
+    question = payload.question.strip()
+    answer = payload.answer.strip()
+    if not question or not answer:
+        raise HTTPException(status_code=400, detail="Question and answer are required.")
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE faqs
+                SET question = %s, answer = %s
+                WHERE id = %s AND tenant_id = %s
+                RETURNING id
+                """,
+                (question, answer, faq_id, tenant_id),
+            )
+            if not cur.fetchone():
+                raise HTTPException(status_code=404, detail="FAQ not found.")
+        conn.commit()
+    return {"status": "ok", "id": faq_id}
+
+
+@app.post("/api/portal/faqs/{faq_id}/toggle")
+def portal_toggle_faq(faq_id: int, payload: PortalFaqToggleRequest, request: Request):
+    tenant_id = get_portal_tenant_id(request)
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE faqs SET is_active = %s WHERE id = %s AND tenant_id = %s RETURNING id",
+                (payload.is_active, faq_id, tenant_id),
+            )
+            if not cur.fetchone():
+                raise HTTPException(status_code=404, detail="FAQ not found.")
+        conn.commit()
+    return {"status": "ok", "id": faq_id, "is_active": payload.is_active}
+
+
+@app.get("/api/portal/ledger")
+def portal_list_ledger(request: Request):
+    tenant_id = get_portal_tenant_id(request)
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT id, entry_type, credits_delta, balance_after, description, created_at
+                FROM token_ledger
+                WHERE tenant_id = %s
+                ORDER BY created_at DESC
+                LIMIT 100
+                """,
+                (tenant_id,),
+            )
+            return cur.fetchall()
+                            

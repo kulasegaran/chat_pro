@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>chat_pro — Tenant Portal</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+      font-size: 13px;
+    }
+    header {
+      background: #fff;
+      border-bottom: 2px solid #ea580c;
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand { font-weight: 700; font-size: 15px; color: #ea580c; letter-spacing: 0.2px; }
+    .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    input, select, textarea, button {
+      font-family: inherit;
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: 5px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+    }
+    textarea { resize: vertical; min-height: 36px; }
+    button {
+      background: #ea580c;
+      color: #fff;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #c2410c; }
+    button.secondary { background: #fff; color: #334155; border: 1px solid #cbd5e1; }
+    button.secondary:hover { background: #f1f5f9; }
+    main {
+      max-width: 1220px;
+      margin: 18px auto;
+      padding: 0 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+    }
+    .stat-card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-left: 3px solid #ea580c;
+      border-radius: 6px;
+      padding: 12px 14px;
+    }
+    .stat-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .stat-val { font-size: 20px; font-weight: 700; margin-top: 4px; color: #0f172a; }
+    .card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .card-hdr {
+      padding: 9px 14px;
+      background: #f1f5f9;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 700;
+      font-size: 13px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .branding-form {
+      display: grid;
+      grid-template-columns: 1fr 120px 1.4fr 1.2fr auto;
+      gap: 8px;
+      padding: 10px 14px;
+      background: #fff7ed;
+      align-items: end;
+    }
+    .faq-form {
+      display: grid;
+      grid-template-columns: 1fr 1.5fr auto;
+      gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1px solid #e2e8f0;
+      background: #fff7ed;
+      align-items: start;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label {
+      font-size: 11px;
+      font-weight: 600;
+      color: #475569;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td {
+      padding: 7px 12px;
+      text-align: left;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: top;
+    }
+    th {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: #475569;
+      background: #f8fafc;
+    }
+    tr:hover td { background: #fff7ed; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .ok { background: #dcfce7; color: #166534; }
+    .warn { background: #fef3c7; color: #92400e; }
+    .off { background: #fee2e2; color: #991b1b; }
+    .pos { color: #166534; font-weight: 700; }
+    .neg { color: #991b1b; font-weight: 700; }
+    .err { color: #b91c1c; font-weight: 600; padding: 6px 0; }
+    .empty { color: #64748b; padding: 12px 14px; }
+    .actions { display: flex; gap: 5px; white-space: nowrap; flex-wrap: wrap; }
+    #login-bar {
+      max-width: 400px;
+      margin: 80px auto;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-top: 3px solid #ea580c;
+      border-radius: 6px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 16px;
+    }
+    .modal {
+      width: 100%;
+      max-width: 560px;
+      max-height: 85vh;
+      background: #fff;
+      border-radius: 6px;
+      border-top: 3px solid #ea580c;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-hdr {
+      padding: 12px 16px;
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 700;
+    }
+    .modal-body {
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .modal-ftr {
+      padding: 12px 16px;
+      background: #f8fafc;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    .msg {
+      padding: 8px 11px;
+      border-radius: 6px;
+      font-size: 12px;
+      line-height: 1.45;
+      border: 1px solid #e2e8f0;
+    }
+    .msg.user { background: #fff7ed; border-color: #fed7aa; align-self: flex-end; max-width: 85%; }
+    .msg.assistant { background: #f8fafc; border-color: #e2e8f0; align-self: flex-start; max-width: 85%; }
+    .msg-meta { font-size: 10px; color: #64748b; margin-top: 4px; }
+    .scroll-table { max-height: 460px; overflow-y: auto; }
+    .hidden { display: none !important; }
+    @media (max-width: 860px) {
+      .branding-form, .faq-form { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="login-bar">
+    <div class="brand">chat_pro — Tenant Portal</div>
+    <div class="field">
+      <label for="login-email">Email</label>
+      <input id="login-email" type="email" placeholder="you@company.com" autocomplete="username" />
+    </div>
+    <div class="field">
+      <label for="login-password">Password</label>
+      <input id="login-password" type="password" placeholder="Password..." autocomplete="current-password" />
+    </div>
+    <button id="login-btn">Sign In</button>
+    <div id="login-err" class="err hidden"></div>
+  </div>
+
+  <div id="app" class="hidden">
+    <header>
+      <div class="brand" id="portal-brand">chat_pro — Tenant Portal</div>
+      <div class="controls">
+        <span class="mono" id="portal-user"></span>
+        <button id="refresh-btn">Refresh</button>
+        <button id="logout-btn" class="secondary">Sign Out</button>
+      </div>
+    </header>
+
+    <main>
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-label">Tokens Remaining</div>
+          <div class="stat-val mono" id="stat-tokens">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Cost Per Reply</div>
+          <div class="stat-val mono" id="stat-cost">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Chat Sessions</div>
+          <div class="stat-val mono" id="stat-sessions">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Leads Captured</div>
+          <div class="stat-val mono" id="stat-leads">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total FAQs</div>
+          <div class="stat-val mono" id="stat-faqs">0</div>
+        </div>
+      </div>
+
+      <!-- Widget Branding -->
+      <section class="card">
+        <div class="card-hdr">
+          <span>Widget Branding &amp; Contact</span>
+          <span class="mono" id="branding-status"></span>
+        </div>
+        <form class="branding-form" id="branding-form">
+          <div class="field">
+            <label for="b-agent">Agent Name</label>
+            <input id="b-agent" type="text" placeholder="e.g. Julie" />
+          </div>
+          <div class="field">
+            <label for="b-color">Primary Color</label>
+            <input id="b-color" type="text" placeholder="#ea580c" />
+          </div>
+          <div class="field">
+            <label for="b-greeting">Greeting Message</label>
+            <input id="b-greeting" type="text" placeholder="Optional custom greeting..." />
+          </div>
+          <div class="field">
+            <label for="b-contact">Support Contact</label>
+            <input id="b-contact" type="text" placeholder="Email, phone, or URL" />
+          </div>
+          <button type="submit">Save Branding</button>
+        </form>
+      </section>
+
+      <!-- Chat Sessions -->
+      <section class="card">
+        <div class="card-hdr">
+          <span>Customer Chat Logs</span>
+          <div class="controls">
+            <span id="session-count" class="mono">0</span>
+          </div>
+        </div>
+        <div id="sessions-wrap" class="scroll-table"></div>
+      </section>
+
+      <!-- Leads -->
+      <section class="card">
+        <div class="card-hdr">
+          <span>Leads</span>
+          <div class="controls">
+            <span id="lead-count" class="mono">0</span>
+            <button type="button" class="secondary" onclick="exportLeadsCsv()">Export CSV</button>
+          </div>
+        </div>
+        <div id="leads-wrap" class="scroll-table"></div>
+      </section>
+
+      <!-- FAQs -->
+      <section class="card">
+        <div class="card-hdr">
+          <span>FAQs</span>
+          <div class="controls">
+            <input id="faq-search" type="search" placeholder="Search FAQs..." />
+            <span id="faq-count" class="mono">0</span>
+            <button type="button" class="secondary" onclick="exportFaqsCsv()">Export CSV</button>
+          </div>
+        </div>
+        <form class="faq-form" id="faq-form">
+          <input id="faq-question" type="text" placeholder="Question..." required />
+          <textarea id="faq-answer" placeholder="Official answer..." required></textarea>
+          <button type="submit">Add FAQ</button>
+        </form>
+        <div id="faqs-wrap" class="scroll-table"></div>
+      </section>
+
+      <!-- Usage Ledger -->
+      <section class="card">
+        <div class="card-hdr">
+          <span>Usage Ledger</span>
+          <span id="ledger-count" class="mono">0</span>
+        </div>
+        <div id="ledger-wrap" class="scroll-table"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Transcript Modal -->
+  <div id="transcript-modal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-hdr">
+        <span id="transcript-title">Chat Transcript</span>
+        <button type="button" class="secondary" onclick="closeTranscript()">Close</button>
+      </div>
+      <div class="modal-body" id="transcript-body"></div>
+      <div class="modal-ftr">
+        <button type="button" class="secondary" onclick="closeTranscript()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit FAQ Modal -->
+  <div id="edit-faq-modal" class="modal-backdrop hidden">
+    <form class="modal" id="edit-faq-form">
+      <div class="modal-hdr">
+        <span id="edit-faq-title">Edit FAQ</span>
+        <button type="button" class="secondary" onclick="closeEditFaq()">Close</button>
+      </div>
+      <div class="modal-body">
+        <input id="edit-faq-id" type="hidden" />
+        <div class="field">
+          <label for="edit-faq-question">Question</label>
+          <input id="edit-faq-question" type="text" required />
+        </div>
+        <div class="field">
+          <label for="edit-faq-answer">Answer</label>
+          <textarea id="edit-faq-answer" rows="5" required></textarea>
+        </div>
+      </div>
+      <div class="modal-ftr">
+        <button type="button" class="secondary" onclick="closeEditFaq()">Cancel</button>
+        <button type="submit">Save Changes</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    const TOKEN_KEY = "chat_pro_portal_token";
+
+    const loginBar = document.getElementById("login-bar");
+    const app = document.getElementById("app");
+    const loginErr = document.getElementById("login-err");
+    const transcriptModal = document.getElementById("transcript-modal");
+    const editFaqModal = document.getElementById("edit-faq-modal");
+    const faqSearch = document.getElementById("faq-search");
+
+    let cachedLeads = [];
+    let cachedFaqs = [];
+    let allFaqs = [];
+
+    function getToken() {
+      return sessionStorage.getItem(TOKEN_KEY) || "";
+    }
+
+    function esc(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function fmtDate(val) {
+      if (!val) return "—";
+      try {
+        return new Date(val).toLocaleString();
+      } catch (_) {
+        return String(val);
+      }
+    }
+
+    async function apiFetch(path, options = {}) {
+      const headers = { "X-Portal-Token": getToken(), ...(options.headers || {}) };
+      const res = await fetch(path, { ...options, headers });
+      if (res.status === 401) {
+        sessionStorage.removeItem(TOKEN_KEY);
+        showLogin("Session expired. Please sign in again.");
+        throw new Error("Unauthorized");
+      }
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.detail || `Request failed (HTTP ${res.status})`);
+        throw new Error(`HTTP ${res.status}`);
+      }
+      return res.json();
+    }
+
+    function showLogin(msg = "") {
+      app.classList.add("hidden");
+      loginBar.classList.remove("hidden");
+      if (msg) {
+        loginErr.textContent = msg;
+        loginErr.classList.remove("hidden");
+      } else {
+        loginErr.classList.add("hidden");
+      }
+    }
+
+    function showApp() {
+      loginBar.classList.add("hidden");
+      app.classList.remove("hidden");
+    }
+
+    function renderProfile(me) {
+      document.getElementById("portal-brand").textContent = `${me.business_name} — Tenant Portal`;
+      document.getElementById("portal-user").textContent = me.portal_email || "";
+      document.getElementById("stat-tokens").textContent = me.tokens_remaining ?? 0;
+      document.getElementById("stat-cost").textContent = me.coins_per_reply ?? 1;
+      document.getElementById("b-agent").value = me.assistant_name || "";
+      document.getElementById("b-color").value = me.primary_color || "#ea580c";
+      document.getElementById("b-greeting").value = me.greeting_message || "";
+      document.getElementById("b-contact").value = me.support_contact || "";
+    }
+
+    function renderSessions(rows) {
+      document.getElementById("stat-sessions").textContent = rows.length;
+      document.getElementById("session-count").textContent = rows.length;
+      const wrap = document.getElementById("sessions-wrap");
+      if (!rows.length) {
+        wrap.innerHTML = `<div class="empty">No customer chats yet.</div>`;
+        return;
+      }
+      wrap.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>Session</th>
+              <th>Domain</th>
+              <th>Messages</th>
+              <th>Started</th>
+              <th>Last Activity</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map((s) => `
+              <tr>
+                <td class="mono">#${s.id}</td>
+                <td class="mono">${esc(s.origin_domain || "—")}</td>
+                <td class="mono">${s.message_count}</td>
+                <td class="mono">${esc(fmtDate(s.created_at))}</td>
+                <td class="mono">${esc(fmtDate(s.last_message_at || s.created_at))}</td>
+                <td>
+                  <button class="secondary" onclick="viewTranscript(${s.id})">View Chat</button>
+                </td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    async function viewTranscript(sessionId) {
+      document.getElementById("transcript-title").textContent = `Chat Session #${sessionId}`;
+      const body = document.getElementById("transcript-body");
+      body.innerHTML = `<div class="empty">Loading messages...</div>`;
+      transcriptModal.classList.remove("hidden");
+      try {
+        const msgs = await apiFetch(`/api/portal/sessions/${sessionId}/messages`);
+        if (!msgs.length) {
+          body.innerHTML = `<div class="empty">No messages in this session.</div>`;
+          return;
+        }
+        body.innerHTML = msgs.map((m) => `
+          <div class="msg ${m.role === "assistant" ? "assistant" : "user"}">
+            <div><strong>${m.role === "assistant" ? "Assistant" : "Visitor"}</strong></div>
+            <div>${esc(m.content).replace(/\n/g, "<br>")}</div>
+            <div class="msg-meta">${esc(fmtDate(m.created_at))}</div>
+          </div>
+        `).join("");
+      } catch (_) {
+        body.innerHTML = `<div class="err">Failed to load messages.</div>`;
+      }
+    }
+
+    function closeTranscript() {
+      transcriptModal.classList.add("hidden");
+    }
+
+    function renderLeads(rows) {
+      cachedLeads = rows;
+      document.getElementById("stat-leads").textContent = rows.length;
+      document.getElementById("lead-count").textContent = rows.length;
+      const wrap = document.getElementById("leads-wrap");
+      if (!rows.length) {
+        wrap.innerHTML = `<div class="empty">No leads captured yet.</div>`;
+        return;
+      }
+      wrap.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Name</th>
+              <th>Contact</th>
+              <th>Notes</th>
+              <th>Domain</th>
+              <th>Captured</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map((l) => `
+              <tr>
+                <td class="mono">${l.id}</td>
+                <td><strong>${esc(l.name)}</strong></td>
+                <td class="mono">${esc(l.contact)}</td>
+                <td>${esc(l.notes)}</td>
+                <td class="mono">${esc(l.origin_domain || "—")}</td>
+                <td class="mono">${esc(fmtDate(l.created_at))}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function renderFaqs(rows) {
+      allFaqs = rows;
+      document.getElementById("stat-faqs").textContent = rows.length;
+      const q = (faqSearch.value || "").trim().toLowerCase();
+      const filtered = q
+        ? rows.filter((f) =>
+            (f.question || "").toLowerCase().includes(q) ||
+            (f.answer || "").toLowerCase().includes(q)
+          )
+        : rows;
+
+      cachedFaqs = filtered;
+      document.getElementById("faq-count").textContent = filtered.length;
+      const wrap = document.getElementById("faqs-wrap");
+      if (!filtered.length) {
+        wrap.innerHTML = `<div class="empty">No FAQs found.</div>`;
+        return;
+      }
+      wrap.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Question</th>
+              <th>Answer</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${filtered.map((f) => `
+              <tr>
+                <td class="mono">${f.id}</td>
+                <td><strong>${esc(f.question)}</strong></td>
+                <td>${esc(f.answer)}</td>
+                <td><span class="badge ${f.is_active ? "ok" : "off"}">${f.is_active ? "Active" : "Paused"}</span></td>
+                <td class="actions">
+                  <button class="secondary" onclick="openEditFaq(${f.id})">Edit</button>
+                  <button class="secondary" onclick="toggleFaq(${f.id}, ${!f.is_active})">
+                    ${f.is_active ? "Pause" : "Activate"}
+                  </button>
+                </td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function renderLedger(rows) {
+      document.getElementById("ledger-count").textContent = rows.length;
+      const wrap = document.getElementById("ledger-wrap");
+      if (!rows.length) {
+        wrap.innerHTML = `<div class="empty">No ledger entries yet.</div>`;
+        return;
+      }
+      wrap.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Type</th>
+              <th>Delta</th>
+              <th>Balance</th>
+              <th>Description</th>
+              <th>When</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map((r) => {
+              const isPos = r.credits_delta > 0;
+              return `
+                <tr>
+                  <td class="mono">${r.id}</td>
+                  <td><span class="badge ${isPos ? "ok" : "warn"}">${esc(r.entry_type)}</span></td>
+                  <td class="mono ${isPos ? "pos" : "neg"}">${isPos ? "+" : ""}${r.credits_delta}</td>
+                  <td class="mono"><strong>${r.balance_after}</strong></td>
+                  <td>${esc(r.description)}</td>
+                  <td class="mono">${esc(fmtDate(r.created_at))}</td>
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function openEditFaq(faqId) {
+      const f = allFaqs.find((x) => x.id === faqId);
+      if (!f) return;
+      document.getElementById("edit-faq-title").textContent = `Edit FAQ #${f.id}`;
+      document.getElementById("edit-faq-id").value = f.id;
+      document.getElementById("edit-faq-question").value = f.question || "";
+      document.getElementById("edit-faq-answer").value = f.answer || "";
+      editFaqModal.classList.remove("hidden");
+    }
+
+    function closeEditFaq() {
+      editFaqModal.classList.add("hidden");
+    }
+
+    async function toggleFaq(id, isActive) {
+      await apiFetch(`/api/portal/faqs/${id}/toggle`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ is_active: isActive }),
+      });
+      loadAll();
+    }
+
+    function downloadCsv(filename, headers, rows) {
+      const csvCell = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+      const lines = [
+        headers.map(csvCell).join(","),
+        ...rows.map((r) => r.map(csvCell).join(",")),
+      ];
+      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function exportLeadsCsv() {
+      if (!cachedLeads.length) return alert("No leads to export.");
+      downloadCsv(
+        "leads.csv",
+        ["ID", "Name", "Contact", "Notes", "Domain", "Captured"],
+        cachedLeads.map((l) => [l.id, l.name, l.contact, l.notes, l.origin_domain || "", l.created_at || ""])
+      );
+    }
+
+    function exportFaqsCsv() {
+      if (!cachedFaqs.length) return alert("No FAQs to export.");
+      downloadCsv(
+        "faqs.csv",
+        ["ID", "Question", "Answer", "Status"],
+        cachedFaqs.map((f) => [f.id, f.question, f.answer, f.is_active ? "Active" : "Paused"])
+      );
+    }
+
+    async function loadAll() {
+      try {
+        const [me, sessions, leads, faqs, ledger] = await Promise.all([
+          apiFetch("/api/portal/me"),
+          apiFetch("/api/portal/sessions"),
+          apiFetch("/api/portal/leads"),
+          apiFetch("/api/portal/faqs"),
+          apiFetch("/api/portal/ledger"),
+        ]);
+        showApp();
+        renderProfile(me);
+        renderSessions(sessions);
+        renderLeads(leads);
+        renderFaqs(faqs);
+        renderLedger(ledger);
+      } catch (_) {}
+    }
+
+    document.getElementById("login-btn").addEventListener("click", async () => {
+      const email = document.getElementById("login-email").value.trim();
+      const password = document.getElementById("login-password").value.trim();
+      if (!email || !password) return;
+      loginErr.classList.add("hidden");
+      try {
+        const res = await fetch("/api/portal/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          loginErr.textContent = data.detail || "Invalid email or password.";
+          loginErr.classList.remove("hidden");
+          return;
+        }
+        sessionStorage.setItem(TOKEN_KEY, data.token);
+        document.getElementById("login-password").value = "";
+        loadAll();
+      } catch (_) {
+        loginErr.textContent = "Unable to connect. Please try again.";
+        loginErr.classList.remove("hidden");
+      }
+    });
+
+    document.getElementById("login-password").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") document.getElementById("login-btn").click();
+    });
+
+    document.getElementById("branding-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const statusEl = document.getElementById("branding-status");
+      statusEl.textContent = "Saving...";
+      await apiFetch("/api/portal/branding", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          assistant_name: document.getElementById("b-agent").value.trim(),
+          primary_color: document.getElementById("b-color").value.trim() || "#ea580c",
+          greeting_message: document.getElementById("b-greeting").value.trim(),
+          support_contact: document.getElementById("b-contact").value.trim(),
+        }),
+      });
+      statusEl.textContent = "Saved!";
+      setTimeout(() => { statusEl.textContent = ""; }, 2500);
+      loadAll();
+    });
+
+    document.getElementById("faq-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const question = document.getElementById("faq-question").value.trim();
+      const answer = document.getElementById("faq-answer").value.trim();
+      if (!question || !answer) return;
+      await apiFetch("/api/portal/faqs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question, answer, is_active: true }),
+      });
+      document.getElementById("faq-question").value = "";
+      document.getElementById("faq-answer").value = "";
+      loadAll();
+    });
+
+    document.getElementById("edit-faq-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = Number(document.getElementById("edit-faq-id").value);
+      const question = document.getElementById("edit-faq-question").value.trim();
+      const answer = document.getElementById("edit-faq-answer").value.trim();
+      if (!id || !question || !answer) return;
+      await apiFetch(`/api/portal/faqs/${id}/update`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question, answer }),
+      });
+      closeEditFaq();
+      loadAll();
+    });
+
+    document.getElementById("refresh-btn").addEventListener("click", loadAll);
+    faqSearch.addEventListener("input", () => renderFaqs(allFaqs));
+
+    document.getElementById("logout-btn").addEventListener("click", async () => {
+      const token = getToken();
+      if (token) {
+        await fetch("/api/portal/logout", {
+          method: "POST",
+          headers: { "X-Portal-Token": token },
+        }).catch(() => {});
+      }
+      sessionStorage.removeItem(TOKEN_KEY);
+      showLogin();
+    });
+
+    transcriptModal.addEventListener("click", (e) => {
+      if (e.target === transcriptModal) closeTranscript();
+    });
+    editFaqModal.addEventListener("click", (e) => {
+      if (e.target === editFaqModal) closeEditFaq();
+    });
+
+    if (getToken()) {
+      loadAll();
+    } else {
+      showLogin();
+    }
+  </script>
+</body>
+</html>
