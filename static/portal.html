@@ -5,408 +5,666 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>chat_pro — Tenant Portal</title>
   <style>
-    * { box-sizing: border-box; }
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --sidebar-bg: #0f172a;
+      --sidebar-text: #cbd5e1;
+      --sidebar-active: #ea580c;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #ea580c;
+      --accent-hover: #c2410c;
+      --success-bg: #dcfce7;
+      --success-text: #166534;
+      --muted-bg: #f1f5f9;
+      --danger: #dc2626;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, sans-serif;
-      background: #f8fafc;
-      color: #0f172a;
-      font-size: 13px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
     }
-    header {
-      background: #fff;
-      border-bottom: 2px solid #ea580c;
-      padding: 10px 18px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    .brand { font-weight: 700; font-size: 15px; color: #ea580c; letter-spacing: 0.2px; }
-    .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    input, select, textarea, button {
-      font-family: inherit;
-      font-size: 12px;
-      padding: 6px 10px;
-      border-radius: 5px;
-      border: 1px solid #cbd5e1;
-      background: #fff;
-    }
-    textarea { resize: vertical; min-height: 36px; }
-    button {
-      background: #ea580c;
-      color: #fff;
-      border: none;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    button:hover { background: #c2410c; }
-    button.secondary { background: #fff; color: #334155; border: 1px solid #cbd5e1; }
-    button.secondary:hover { background: #f1f5f9; }
-    main {
-      max-width: 1220px;
-      margin: 18px auto;
-      padding: 0 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 18px;
-    }
-    .stats-row {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-      gap: 12px;
-    }
-    .stat-card {
-      background: #fff;
-      border: 1px solid #e2e8f0;
-      border-left: 3px solid #ea580c;
-      border-radius: 6px;
-      padding: 12px 14px;
-    }
-    .stat-label {
-      font-size: 11px;
-      font-weight: 600;
-      color: #64748b;
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
-    }
-    .stat-val { font-size: 20px; font-weight: 700; margin-top: 4px; color: #0f172a; }
-    .card {
-      background: #fff;
-      border: 1px solid #e2e8f0;
-      border-radius: 6px;
-      overflow: hidden;
-    }
-    .card-hdr {
-      padding: 9px 14px;
-      background: #f1f5f9;
-      border-bottom: 1px solid #e2e8f0;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-weight: 700;
-      font-size: 13px;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .branding-form {
-      display: grid;
-      grid-template-columns: 1fr 120px 1.4fr 1.2fr auto;
-      gap: 8px;
-      padding: 10px 14px;
-      background: #fff7ed;
-      align-items: end;
-    }
-    .faq-form {
-      display: grid;
-      grid-template-columns: 1fr 1.5fr auto;
-      gap: 8px;
-      padding: 10px 14px;
-      border-bottom: 1px solid #e2e8f0;
-      background: #fff7ed;
-      align-items: start;
-    }
-    .field { display: flex; flex-direction: column; gap: 4px; }
-    .field label {
-      font-size: 11px;
-      font-weight: 600;
-      color: #475569;
-      text-transform: uppercase;
-      letter-spacing: 0.3px;
-    }
-    table { width: 100%; border-collapse: collapse; }
-    th, td {
-      padding: 7px 12px;
-      text-align: left;
-      border-bottom: 1px solid #f1f5f9;
-      vertical-align: top;
-    }
-    th {
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
-      color: #475569;
-      background: #f8fafc;
-    }
-    tr:hover td { background: #fff7ed; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
-    .badge {
-      display: inline-block;
-      padding: 2px 6px;
-      border-radius: 4px;
-      font-size: 11px;
-      font-weight: 600;
-    }
-    .ok { background: #dcfce7; color: #166534; }
-    .warn { background: #fef3c7; color: #92400e; }
-    .off { background: #fee2e2; color: #991b1b; }
-    .pos { color: #166534; font-weight: 700; }
-    .neg { color: #991b1b; font-weight: 700; }
-    .err { color: #b91c1c; font-weight: 600; padding: 6px 0; }
-    .empty { color: #64748b; padding: 12px 14px; }
-    .actions { display: flex; gap: 5px; white-space: nowrap; flex-wrap: wrap; }
-    #login-bar {
-      max-width: 400px;
-      margin: 80px auto;
-      background: #fff;
-      border: 1px solid #e2e8f0;
-      border-top: 3px solid #ea580c;
-      border-radius: 6px;
-      padding: 22px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.45);
+
+    /* Login Screen */
+    .login-wrap {
+      min-height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
-      z-index: 1000;
-      padding: 16px;
+      padding: 24px;
     }
-    .modal {
+    .login-card {
       width: 100%;
-      max-width: 560px;
-      max-height: 85vh;
-      background: #fff;
-      border-radius: 6px;
-      border-top: 3px solid #ea580c;
-      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
+      max-width: 400px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 32px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+    }
+    .login-card h1 { font-size: 22px; margin-bottom: 6px; }
+    .login-card p { color: var(--muted); font-size: 14px; margin-bottom: 24px; }
+
+    /* App Shell */
+    .app-shell {
+      display: none;
+      min-height: 100vh;
+    }
+    .sidebar {
+      width: 240px;
+      background: var(--sidebar-bg);
+      color: var(--sidebar-text);
       display: flex;
       flex-direction: column;
-      overflow: hidden;
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      padding: 20px 14px;
     }
-    .modal-hdr {
-      padding: 12px 16px;
-      background: #f8fafc;
-      border-bottom: 1px solid #e2e8f0;
+    .brand {
+      padding: 0 10px 20px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      margin-bottom: 16px;
+    }
+    .brand-title {
+      color: #fff;
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: -0.01em;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .nav-btn {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      color: var(--sidebar-text);
+      padding: 11px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      margin-bottom: 4px;
+      transition: background 0.15s, color 0.15s;
+    }
+    .nav-btn:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
+    .nav-btn.active { background: var(--sidebar-active); color: #fff; }
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .version-tag {
+      font-size: 11px;
+      color: #64748b;
+      padding: 0 12px 10px;
+    }
+
+    /* Main Content */
+    .main {
+      margin-left: 240px;
+      padding: 28px 36px;
+      max-width: 1200px;
+    }
+    .page-header {
       display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .page-header h2 { font-size: 22px; font-weight: 700; }
+    .page-header p { font-size: 14px; color: var(--muted); margin-top: 2px; }
+
+    .section { display: none; }
+    .section.active { display: block; }
+
+    /* Cards */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 18px;
+      margin-bottom: 24px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .stat-label { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    .stat-value { font-size: 28px; font-weight: 700; color: var(--text); }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+
+    /* Forms & Buttons */
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--text); }
+    input[type="text"], input[type="email"], input[type="password"], input[type="number"], textarea, select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+    }
+    textarea { resize: vertical; min-height: 90px; }
+    .form-group { margin-bottom: 16px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 16px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: #fff; color: var(--text); border-color: var(--border); }
+    .btn-secondary:hover { background: var(--muted-bg); }
+    .btn-sm { padding: 6px 11px; font-size: 13px; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Toolbar */
+    .toolbar {
+      display: flex;
+      gap: 12px;
       align-items: center;
       justify-content: space-between;
-      font-weight: 700;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
     }
-    .modal-body {
-      padding: 16px;
-      overflow-y: auto;
+    .search-input { max-width: 340px; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th {
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: #f8fafc;
+    }
+    td {
+      padding: 13px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    tr:last-child td { border-bottom: none; }
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .badge-active { background: var(--success-bg); color: var(--success-text); }
+    .badge-paused { background: var(--muted-bg); color: var(--muted); }
+
+    /* Pagination */
+    .pagination {
       display: flex;
-      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--muted);
+      flex-wrap: wrap;
       gap: 10px;
     }
-    .modal-ftr {
-      padding: 12px 16px;
-      background: #f8fafc;
-      border-top: 1px solid #e2e8f0;
+    .pagination-btns { display: flex; gap: 8px; }
+
+    /* Modals */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 620px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+    }
+    .modal-header {
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-header h3 { font-size: 17px; }
+    .modal-body { padding: 20px 22px; overflow-y: auto; flex: 1; }
+    .modal-footer {
+      padding: 14px 22px;
+      border-top: 1px solid var(--border);
       display: flex;
       justify-content: flex-end;
-      gap: 8px;
+      gap: 10px;
     }
-    .msg {
-      padding: 8px 11px;
-      border-radius: 6px;
-      font-size: 12px;
-      line-height: 1.45;
-      border: 1px solid #e2e8f0;
+
+    /* Chat Bubbles */
+    .chat-bubble {
+      padding: 12px 15px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      max-width: 85%;
+      font-size: 14px;
+      white-space: pre-wrap;
     }
-    .msg.user { background: #fff7ed; border-color: #fed7aa; align-self: flex-end; max-width: 85%; }
-    .msg.assistant { background: #f8fafc; border-color: #e2e8f0; align-self: flex-start; max-width: 85%; }
-    .msg-meta { font-size: 10px; color: #64748b; margin-top: 4px; }
-    .scroll-table { max-height: 460px; overflow-y: auto; }
-    .hidden { display: none !important; }
-    @media (max-width: 860px) {
-      .branding-form, .faq-form { grid-template-columns: 1fr; }
+    .chat-user { background: var(--muted-bg); margin-right: auto; }
+    .chat-assistant { background: #fff7ed; border: 1px solid #fed7aa; margin-left: auto; }
+    .chat-meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 11px 18px;
+      border-radius: 8px;
+      font-size: 13px;
+      display: none;
+      z-index: 200;
+    }
+    .toast.error { background: var(--danger); }
+
+    @media (max-width: 800px) {
+      .sidebar { position: static; width: 100%; height: auto; }
+      .main { margin-left: 0; padding: 20px; }
+      .form-row { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
-  <div id="login-bar">
-    <div class="brand">chat_pro — Tenant Portal</div>
-    <div class="field">
-      <label for="login-email">Email</label>
-      <input id="login-email" type="email" placeholder="you@company.com" autocomplete="username" />
+
+  <!-- Login -->
+  <div id="loginView" class="login-wrap">
+    <div class="login-card">
+      <h1>Welcome back</h1>
+      <p>Sign in to manage your website chatbot.</p>
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="loginEmail">Email</label>
+          <input type="email" id="loginEmail" required placeholder="you@company.com" />
+        </div>
+        <div class="form-group">
+          <label for="loginPassword">Password</label>
+          <input type="password" id="loginPassword" required placeholder="••••••••" />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Sign In</button>
+      </form>
     </div>
-    <div class="field">
-      <label for="login-password">Password</label>
-      <input id="login-password" type="password" placeholder="Password..." autocomplete="current-password" />
-    </div>
-    <button id="login-btn">Sign In</button>
-    <div id="login-err" class="err hidden"></div>
   </div>
 
-  <div id="app" class="hidden">
-    <header>
-      <div class="brand" id="portal-brand">chat_pro — Tenant Portal</div>
-      <div class="controls">
-        <span class="mono" id="portal-user"></span>
-        <button id="refresh-btn">Refresh</button>
-        <button id="logout-btn" class="secondary">Sign Out</button>
-      </div>
-    </header>
-
-    <main>
-      <div class="stats-row">
-        <div class="stat-card">
-          <div class="stat-label">Tokens Remaining</div>
-          <div class="stat-val mono" id="stat-tokens">0</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Cost Per Reply</div>
-          <div class="stat-val mono" id="stat-cost">0</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Chat Sessions</div>
-          <div class="stat-val mono" id="stat-sessions">0</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Leads Captured</div>
-          <div class="stat-val mono" id="stat-leads">0</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Total FAQs</div>
-          <div class="stat-val mono" id="stat-faqs">0</div>
-        </div>
+  <!-- App Shell -->
+  <div id="appShell" class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-title">chat_pro</div>
+        <div class="brand-sub" id="sidebarBusiness">Loading...</div>
       </div>
 
-      <!-- Widget Branding -->
-      <section class="card">
-        <div class="card-hdr">
-          <span>Widget Branding &amp; Contact</span>
-          <span class="mono" id="branding-status"></span>
-        </div>
-        <form class="branding-form" id="branding-form">
-          <div class="field">
-            <label for="b-agent">Agent Name</label>
-            <input id="b-agent" type="text" placeholder="e.g. Julie" />
-          </div>
-          <div class="field">
-            <label for="b-color">Primary Color</label>
-            <input id="b-color" type="text" placeholder="#ea580c" />
-          </div>
-          <div class="field">
-            <label for="b-greeting">Greeting Message</label>
-            <input id="b-greeting" type="text" placeholder="Optional custom greeting..." />
-          </div>
-          <div class="field">
-            <label for="b-contact">Support Contact</label>
-            <input id="b-contact" type="text" placeholder="Email, phone, or URL" />
-          </div>
-          <button type="submit">Save Branding</button>
-        </form>
-      </section>
+      <button class="nav-btn active" data-section="overview">Overview</button>
+      <button class="nav-btn" data-section="faqs">Questions &amp; Answers</button>
+      <button class="nav-btn" data-section="logs">Customer Chats</button>
+      <button class="nav-btn" data-section="leads">Customer Inquiries</button>
+      <button class="nav-btn" data-section="branding">Bot Look &amp; Greeting</button>
+      <button class="nav-btn" data-section="settings">Display Preferences</button>
 
-      <!-- Chat Sessions -->
-      <section class="card">
-        <div class="card-hdr">
-          <span>Customer Chat Logs</span>
-          <div class="controls">
-            <span id="session-count" class="mono">0</span>
-          </div>
-        </div>
-        <div id="sessions-wrap" class="scroll-table"></div>
-      </section>
+      <div class="sidebar-footer">
+        <div class="version-tag">v2.0 Tenant Portal</div>
+        <button class="nav-btn" id="logoutBtn">Sign Out</button>
+      </div>
+    </aside>
 
-      <!-- Leads -->
-      <section class="card">
-        <div class="card-hdr">
-          <span>Leads</span>
-          <div class="controls">
-            <span id="lead-count" class="mono">0</span>
-            <button type="button" class="secondary" onclick="exportLeadsCsv()">Export CSV</button>
+    <main class="main">
+
+      <!-- Overview -->
+      <section id="sec-overview" class="section active">
+        <div class="page-header">
+          <div>
+            <h2 id="overviewTitle">Overview</h2>
+            <p>Your chatbot status and activity at a glance.</p>
+          </div>
+          <span id="botStatusBadge" class="badge badge-active">Active</span>
+        </div>
+
+        <div class="cards-grid">
+          <div class="stat-card">
+            <div class="stat-label">Remaining Credits</div>
+            <div class="stat-value" id="statCredits">—</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Saved Q&amp;As</div>
+            <div class="stat-value" id="statFaqs">—</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Customer Chats</div>
+            <div class="stat-value" id="statChats">—</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Customer Inquiries</div>
+            <div class="stat-value" id="statLeads">—</div>
           </div>
         </div>
-        <div id="leads-wrap" class="scroll-table"></div>
+
+        <div class="panel">
+          <h3 style="font-size:16px; margin-bottom:10px;">Quick Actions</h3>
+          <p style="font-size:14px; color:var(--muted); margin-bottom:16px;">
+            Choose a section from the menu on the left to update your answers, read customer conversations, or check new inquiries.
+          </p>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button class="btn btn-primary" onclick="openFaqModal()">+ Add Question &amp; Answer</button>
+            <button class="btn btn-secondary" onclick="switchSection('logs')">View Recent Chats</button>
+            <button class="btn btn-secondary" onclick="switchSection('leads')">Check Inquiries</button>
+          </div>
+        </div>
       </section>
 
       <!-- FAQs -->
-      <section class="card">
-        <div class="card-hdr">
-          <span>FAQs</span>
-          <div class="controls">
-            <input id="faq-search" type="search" placeholder="Search FAQs..." />
-            <span id="faq-count" class="mono">0</span>
-            <button type="button" class="secondary" onclick="exportFaqsCsv()">Export CSV</button>
+      <section id="sec-faqs" class="section">
+        <div class="page-header">
+          <div>
+            <h2>Questions &amp; Answers</h2>
+            <p>Manage what your chatbot knows about your business.</p>
+          </div>
+          <button class="btn btn-primary" onclick="openFaqModal()">+ Add New Q&amp;A</button>
+        </div>
+
+        <div class="panel">
+          <div class="toolbar">
+            <input type="text" id="faqSearch" class="search-input" placeholder="Search questions or answers..." />
+            <button class="btn btn-secondary btn-sm" onclick="loadFaqs(1)">Search</button>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:32%;">Question</th>
+                  <th>Answer</th>
+                  <th style="width:100px;">Status</th>
+                  <th style="width:150px;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="faqTableBody">
+                <tr><td colspan="4" style="color:var(--muted);">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="pagination">
+            <span id="faqPageInfo">—</span>
+            <div class="pagination-btns">
+              <button class="btn btn-secondary btn-sm" id="faqPrevBtn" onclick="loadFaqs(state.faqPage - 1)">Previous</button>
+              <button class="btn btn-secondary btn-sm" id="faqNextBtn" onclick="loadFaqs(state.faqPage + 1)">Next</button>
+            </div>
           </div>
         </div>
-        <form class="faq-form" id="faq-form">
-          <input id="faq-question" type="text" placeholder="Question..." required />
-          <textarea id="faq-answer" placeholder="Official answer..." required></textarea>
-          <button type="submit">Add FAQ</button>
-        </form>
-        <div id="faqs-wrap" class="scroll-table"></div>
       </section>
 
-      <!-- Usage Ledger -->
-      <section class="card">
-        <div class="card-hdr">
-          <span>Usage Ledger</span>
-          <span id="ledger-count" class="mono">0</span>
+      <!-- Customer Chats -->
+      <section id="sec-logs" class="section">
+        <div class="page-header">
+          <div>
+            <h2>Customer Chats</h2>
+            <p>Review past conversations between visitors and your chatbot.</p>
+          </div>
         </div>
-        <div id="ledger-wrap" class="scroll-table"></div>
+
+        <div class="panel">
+          <div class="toolbar">
+            <input type="text" id="logSearch" class="search-input" placeholder="Search by chat ID or website..." />
+            <button class="btn btn-secondary btn-sm" onclick="loadSessions(1)">Search</button>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:100px;">Chat #</th>
+                  <th>Website</th>
+                  <th style="width:110px;">Messages</th>
+                  <th>Started</th>
+                  <th style="width:130px;">Action</th>
+                </tr>
+              </thead>
+              <tbody id="logTableBody">
+                <tr><td colspan="5" style="color:var(--muted);">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="pagination">
+            <span id="logPageInfo">—</span>
+            <div class="pagination-btns">
+              <button class="btn btn-secondary btn-sm" id="logPrevBtn" onclick="loadSessions(state.logPage - 1)">Previous</button>
+              <button class="btn btn-secondary btn-sm" id="logNextBtn" onclick="loadSessions(state.logPage + 1)">Next</button>
+            </div>
+          </div>
+        </div>
       </section>
+
+      <!-- Customer Inquiries (Leads) -->
+      <section id="sec-leads" class="section">
+        <div class="page-header">
+          <div>
+            <h2>Customer Inquiries</h2>
+            <p>Contact details left by visitors who want you to follow up.</p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="toolbar">
+            <input type="text" id="leadSearch" class="search-input" placeholder="Search by name, phone, email, or note..." />
+            <button class="btn btn-secondary btn-sm" onclick="loadLeads(1)">Search</button>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Contact</th>
+                  <th>Notes</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody id="leadTableBody">
+                <tr><td colspan="4" style="color:var(--muted);">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="pagination">
+            <span id="leadPageInfo">—</span>
+            <div class="pagination-btns">
+              <button class="btn btn-secondary btn-sm" id="leadPrevBtn" onclick="loadLeads(state.leadPage - 1)">Previous</button>
+              <button class="btn btn-secondary btn-sm" id="leadNextBtn" onclick="loadLeads(state.leadPage + 1)">Next</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Branding -->
+      <section id="sec-branding" class="section">
+        <div class="page-header">
+          <div>
+            <h2>Bot Look &amp; Greeting</h2>
+            <p>Customize how your chatbot introduces itself on your website.</p>
+          </div>
+        </div>
+
+        <div class="panel" style="max-width:680px;">
+          <form id="brandingForm">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="brandAssistant">Assistant Name</label>
+                <input type="text" id="brandAssistant" placeholder="e.g., Maya" />
+              </div>
+              <div class="form-group">
+                <label for="brandColor">Theme Color</label>
+                <input type="text" id="brandColor" placeholder="#ea580c" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="brandContact">Support Contact (shown when bot needs help)</label>
+              <input type="text" id="brandContact" placeholder="e.g., info@reset.lk or +94..." />
+            </div>
+            <div class="form-group">
+              <label for="brandGreeting">Welcome Greeting Message</label>
+              <textarea id="brandGreeting" placeholder="Hi! How can I help you today?"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Save Changes</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Settings / Display Preferences -->
+      <section id="sec-settings" class="section">
+        <div class="page-header">
+          <div>
+            <h2>Display Preferences</h2>
+            <p>Choose how many rows appear on each page (between 10 and 200).</p>
+          </div>
+        </div>
+
+        <div class="panel" style="max-width:560px;">
+          <form id="settingsForm">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="setFaqSize">Questions &amp; Answers per page</label>
+                <input type="number" id="setFaqSize" min="10" max="200" required />
+              </div>
+              <div class="form-group">
+                <label for="setLogSize">Customer Chats per page</label>
+                <input type="number" id="setLogSize" min="10" max="200" required />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="setLeadSize">Customer Inquiries per page</label>
+                <input type="number" id="setLeadSize" min="10" max="200" required />
+              </div>
+              <div class="form-group">
+                <label for="setTimezone">Timezone</label>
+                <input type="text" id="setTimezone" placeholder="Asia/Colombo" required />
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Save Preferences</button>
+          </form>
+        </div>
+      </section>
+
     </main>
   </div>
 
-  <!-- Transcript Modal -->
-  <div id="transcript-modal" class="modal-backdrop hidden">
+  <!-- FAQ Modal -->
+  <div id="faqModal" class="modal-backdrop">
     <div class="modal">
-      <div class="modal-hdr">
-        <span id="transcript-title">Chat Transcript</span>
-        <button type="button" class="secondary" onclick="closeTranscript()">Close</button>
+      <div class="modal-header">
+        <h3 id="faqModalTitle">Add Question &amp; Answer</h3>
+        <button class="btn btn-secondary btn-sm" onclick="closeFaqModal()">Close</button>
       </div>
-      <div class="modal-body" id="transcript-body"></div>
-      <div class="modal-ftr">
-        <button type="button" class="secondary" onclick="closeTranscript()">Close</button>
+      <form id="faqForm">
+        <div class="modal-body">
+          <input type="hidden" id="faqEditId" />
+          <div class="form-group">
+            <label for="faqQuestion">Question</label>
+            <input type="text" id="faqQuestion" required placeholder="What does a customer ask?" />
+          </div>
+          <div class="form-group">
+            <label for="faqAnswer">Answer</label>
+            <textarea id="faqAnswer" required placeholder="Clear, helpful answer..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeFaqModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Q&amp;A</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- View Chat Modal -->
+  <div id="chatModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="chatModalTitle">Conversation</h3>
+        <button class="btn btn-secondary btn-sm" onclick="closeChatModal()">Close</button>
+      </div>
+      <div class="modal-body" id="chatModalBody">
+        Loading messages...
       </div>
     </div>
   </div>
 
-  <!-- Edit FAQ Modal -->
-  <div id="edit-faq-modal" class="modal-backdrop hidden">
-    <form class="modal" id="edit-faq-form">
-      <div class="modal-hdr">
-        <span id="edit-faq-title">Edit FAQ</span>
-        <button type="button" class="secondary" onclick="closeEditFaq()">Close</button>
-      </div>
-      <div class="modal-body">
-        <input id="edit-faq-id" type="hidden" />
-        <div class="field">
-          <label for="edit-faq-question">Question</label>
-          <input id="edit-faq-question" type="text" required />
-        </div>
-        <div class="field">
-          <label for="edit-faq-answer">Answer</label>
-          <textarea id="edit-faq-answer" rows="5" required></textarea>
-        </div>
-      </div>
-      <div class="modal-ftr">
-        <button type="button" class="secondary" onclick="closeEditFaq()">Cancel</button>
-        <button type="submit">Save Changes</button>
-      </div>
-    </form>
-  </div>
+  <div id="toast" class="toast"></div>
 
   <script>
-    const TOKEN_KEY = "chat_pro_portal_token";
+    const state = {
+      token: localStorage.getItem("portal_token") || "",
+      faqPage: 1,
+      logPage: 1,
+      leadPage: 1,
+      settings: { faq_page_size: 50, log_page_size: 50, lead_page_size: 50, timezone: "Asia/Colombo" },
+    };
 
-    const loginBar = document.getElementById("login-bar");
-    const app = document.getElementById("app");
-    const loginErr = document.getElementById("login-err");
-    const transcriptModal = document.getElementById("transcript-modal");
-    const editFaqModal = document.getElementById("edit-faq-modal");
-    const faqSearch = document.getElementById("faq-search");
-
-    let cachedLeads = [];
-    let cachedFaqs = [];
-    let allFaqs = [];
-
-    function getToken() {
-      return sessionStorage.getItem(TOKEN_KEY) || "";
+    function showToast(msg, isError = false) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.className = "toast" + (isError ? " error" : "");
+      el.style.display = "block";
+      setTimeout(() => { el.style.display = "none"; }, 3000);
     }
 
-    function esc(str) {
+    function escapeHtml(str) {
       return String(str ?? "")
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
@@ -414,429 +672,341 @@
         .replace(/"/g, "&quot;");
     }
 
-    function fmtDate(val) {
-      if (!val) return "—";
+    function formatDate(iso) {
+      if (!iso) return "—";
       try {
-        return new Date(val).toLocaleString();
-      } catch (_) {
-        return String(val);
+        return new Date(iso).toLocaleString();
+      } catch {
+        return iso;
       }
     }
 
-    async function apiFetch(path, options = {}) {
-      const headers = { "X-Portal-Token": getToken(), ...(options.headers || {}) };
-      const res = await fetch(path, { ...options, headers });
-      if (res.status === 401) {
-        sessionStorage.removeItem(TOKEN_KEY);
-        showLogin("Session expired. Please sign in again.");
-        throw new Error("Unauthorized");
+    async function api(path, opts = {}) {
+      const headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
+      if (state.token) headers["X-Portal-Token"] = state.token;
+      const res = await fetch(path, Object.assign({}, opts, { headers }));
+      if (res.status === 401 && path !== "/api/portal/login") {
+        localStorage.removeItem("portal_token");
+        state.token = "";
+        showLogin();
+        throw new Error("Session expired. Please sign in again.");
       }
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        alert(err.detail || `Request failed (HTTP ${res.status})`);
-        throw new Error(`HTTP ${res.status}`);
-      }
-      return res.json();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "Request failed");
+      return data;
     }
 
-    function showLogin(msg = "") {
-      app.classList.add("hidden");
-      loginBar.classList.remove("hidden");
-      if (msg) {
-        loginErr.textContent = msg;
-        loginErr.classList.remove("hidden");
-      } else {
-        loginErr.classList.add("hidden");
-      }
+    function showLogin() {
+      document.getElementById("loginView").style.display = "flex";
+      document.getElementById("appShell").style.display = "none";
     }
 
     function showApp() {
-      loginBar.classList.add("hidden");
-      app.classList.remove("hidden");
+      document.getElementById("loginView").style.display = "none";
+      document.getElementById("appShell").style.display = "block";
     }
 
-    function renderProfile(me) {
-      document.getElementById("portal-brand").textContent = `${me.business_name} — Tenant Portal`;
-      document.getElementById("portal-user").textContent = me.portal_email || "";
-      document.getElementById("stat-tokens").textContent = me.tokens_remaining ?? 0;
-      document.getElementById("stat-cost").textContent = me.coins_per_reply ?? 1;
-      document.getElementById("b-agent").value = me.assistant_name || "";
-      document.getElementById("b-color").value = me.primary_color || "#ea580c";
-      document.getElementById("b-greeting").value = me.greeting_message || "";
-      document.getElementById("b-contact").value = me.support_contact || "";
+    function switchSection(name) {
+      document.querySelectorAll(".nav-btn[data-section]").forEach(b => {
+        b.classList.toggle("active", b.dataset.section === name);
+      });
+      document.querySelectorAll(".section").forEach(s => {
+        s.classList.toggle("active", s.id === `sec-${name}`);
+      });
+      if (name === "faqs") loadFaqs(state.faqPage);
+      if (name === "logs") loadSessions(state.logPage);
+      if (name === "leads") loadLeads(state.leadPage);
     }
 
-    function renderSessions(rows) {
-      document.getElementById("stat-sessions").textContent = rows.length;
-      document.getElementById("session-count").textContent = rows.length;
-      const wrap = document.getElementById("sessions-wrap");
-      if (!rows.length) {
-        wrap.innerHTML = `<div class="empty">No customer chats yet.</div>`;
-        return;
-      }
-      wrap.innerHTML = `
-        <table>
-          <thead>
-            <tr>
-              <th>Session</th>
-              <th>Domain</th>
-              <th>Messages</th>
-              <th>Started</th>
-              <th>Last Activity</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${rows.map((s) => `
-              <tr>
-                <td class="mono">#${s.id}</td>
-                <td class="mono">${esc(s.origin_domain || "—")}</td>
-                <td class="mono">${s.message_count}</td>
-                <td class="mono">${esc(fmtDate(s.created_at))}</td>
-                <td class="mono">${esc(fmtDate(s.last_message_at || s.created_at))}</td>
-                <td>
-                  <button class="secondary" onclick="viewTranscript(${s.id})">View Chat</button>
-                </td>
-              </tr>
-            `).join("")}
-          </tbody>
-        </table>
-      `;
-    }
+    document.querySelectorAll(".nav-btn[data-section]").forEach(btn => {
+      btn.addEventListener("click", () => switchSection(btn.dataset.section));
+    });
 
-    async function viewTranscript(sessionId) {
-      document.getElementById("transcript-title").textContent = `Chat Session #${sessionId}`;
-      const body = document.getElementById("transcript-body");
-      body.innerHTML = `<div class="empty">Loading messages...</div>`;
-      transcriptModal.classList.remove("hidden");
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
       try {
-        const msgs = await apiFetch(`/api/portal/sessions/${sessionId}/messages`);
-        if (!msgs.length) {
-          body.innerHTML = `<div class="empty">No messages in this session.</div>`;
+        const res = await api("/api/portal/login", {
+          method: "POST",
+          body: JSON.stringify({
+            email: document.getElementById("loginEmail").value.trim(),
+            password: document.getElementById("loginPassword").value,
+          }),
+        });
+        state.token = res.token;
+        localStorage.setItem("portal_token", res.token);
+        await boot();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      try { await api("/api/portal/logout", { method: "POST" }); } catch {}
+      localStorage.removeItem("portal_token");
+      state.token = "";
+      showLogin();
+    });
+
+    async function boot() {
+      if (!state.token) return showLogin();
+      try {
+        const me = await api("/api/portal/me");
+        showApp();
+        document.getElementById("sidebarBusiness").textContent = me.business_name;
+        document.getElementById("overviewTitle").textContent = me.business_name;
+        document.getElementById("statCredits").textContent = me.tokens_remaining ?? 0;
+        document.getElementById("statFaqs").textContent = me.faq_count ?? 0;
+        document.getElementById("statChats").textContent = me.session_count ?? 0;
+        document.getElementById("statLeads").textContent = me.lead_count ?? 0;
+
+        const badge = document.getElementById("botStatusBadge");
+        badge.textContent = me.is_active ? "Bot Active" : "Bot Paused";
+        badge.className = "badge " + (me.is_active ? "badge-active" : "badge-paused");
+
+        document.getElementById("brandAssistant").value = me.assistant_name || "";
+        document.getElementById("brandColor").value = me.primary_color || "#ea580c";
+        document.getElementById("brandContact").value = me.support_contact || "";
+        document.getElementById("brandGreeting").value = me.greeting_message || "";
+
+        if (me.settings) {
+          state.settings = me.settings;
+          document.getElementById("setFaqSize").value = me.settings.faq_page_size;
+          document.getElementById("setLogSize").value = me.settings.log_page_size;
+          document.getElementById("setLeadSize").value = me.settings.lead_page_size;
+          document.getElementById("setTimezone").value = me.settings.timezone;
+        }
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    // FAQs
+    async function loadFaqs(page = 1) {
+      if (page < 1) page = 1;
+      state.faqPage = page;
+      const q = encodeURIComponent(document.getElementById("faqSearch").value.trim());
+      const body = document.getElementById("faqTableBody");
+      body.innerHTML = `<tr><td colspan="4" style="color:var(--muted);">Loading...</td></tr>`;
+      try {
+        const res = await api(`/api/portal/faqs?page=${page}&q=${q}`);
+        const total = res.total || 0;
+        const size = res.page_size || 50;
+        const start = total === 0 ? 0 : (page - 1) * size + 1;
+        const end = Math.min(total, page * size);
+        document.getElementById("faqPageInfo").textContent = `Showing ${start}–${end} of ${total}`;
+        document.getElementById("faqPrevBtn").disabled = page <= 1;
+        document.getElementById("faqNextBtn").disabled = end >= total;
+
+        if (!res.items.length) {
+          body.innerHTML = `<tr><td colspan="4" style="color:var(--muted);">No questions found.</td></tr>`;
           return;
         }
-        body.innerHTML = msgs.map((m) => `
-          <div class="msg ${m.role === "assistant" ? "assistant" : "user"}">
-            <div><strong>${m.role === "assistant" ? "Assistant" : "Visitor"}</strong></div>
-            <div>${esc(m.content).replace(/\n/g, "<br>")}</div>
-            <div class="msg-meta">${esc(fmtDate(m.created_at))}</div>
+        body.innerHTML = res.items.map(f => `
+          <tr>
+            <td><strong>${escapeHtml(f.question)}</strong></td>
+            <td style="white-space:pre-wrap;">${escapeHtml(f.answer)}</td>
+            <td><span class="badge ${f.is_active ? "badge-active" : "badge-paused"}">${f.is_active ? "Active" : "Paused"}</span></td>
+            <td>
+              <button class="btn btn-secondary btn-sm" onclick='editFaq(${JSON.stringify(f.id)}, ${JSON.stringify(f.question)}, ${JSON.stringify(f.answer)})'>Edit</button>
+              <button class="btn btn-secondary btn-sm" onclick="toggleFaq(${f.id}, ${!f.is_active})">${f.is_active ? "Pause" : "Enable"}</button>
+            </td>
+          </tr>
+        `).join("");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    function openFaqModal() {
+      document.getElementById("faqModalTitle").textContent = "Add Question & Answer";
+      document.getElementById("faqEditId").value = "";
+      document.getElementById("faqQuestion").value = "";
+      document.getElementById("faqAnswer").value = "";
+      document.getElementById("faqModal").classList.add("open");
+    }
+
+    function editFaq(id, question, answer) {
+      document.getElementById("faqModalTitle").textContent = "Edit Question & Answer";
+      document.getElementById("faqEditId").value = id;
+      document.getElementById("faqQuestion").value = question;
+      document.getElementById("faqAnswer").value = answer;
+      document.getElementById("faqModal").classList.add("open");
+    }
+
+    function closeFaqModal() {
+      document.getElementById("faqModal").classList.remove("open");
+    }
+
+    document.getElementById("faqForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("faqEditId").value;
+      const payload = {
+        question: document.getElementById("faqQuestion").value.trim(),
+        answer: document.getElementById("faqAnswer").value.trim(),
+      };
+      try {
+        if (id) {
+          await api(`/api/portal/faqs/${id}/update`, { method: "POST", body: JSON.stringify(payload) });
+          showToast("Updated Q&A.");
+        } else {
+          await api("/api/portal/faqs", { method: "POST", body: JSON.stringify(payload) });
+          showToast("Added new Q&A.");
+        }
+        closeFaqModal();
+        switchSection("faqs");
+        loadFaqs(state.faqPage);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    async function toggleFaq(id, nextState) {
+      try {
+        await api(`/api/portal/faqs/${id}/toggle`, {
+          method: "POST",
+          body: JSON.stringify({ is_active: nextState }),
+        });
+        loadFaqs(state.faqPage);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    // Logs / Sessions
+    async function loadSessions(page = 1) {
+      if (page < 1) page = 1;
+      state.logPage = page;
+      const q = encodeURIComponent(document.getElementById("logSearch").value.trim());
+      const body = document.getElementById("logTableBody");
+      body.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">Loading...</td></tr>`;
+      try {
+        const res = await api(`/api/portal/sessions?page=${page}&q=${q}`);
+        const total = res.total || 0;
+        const size = res.page_size || 50;
+        const start = total === 0 ? 0 : (page - 1) * size + 1;
+        const end = Math.min(total, page * size);
+        document.getElementById("logPageInfo").textContent = `Showing ${start}–${end} of ${total}`;
+        document.getElementById("logPrevBtn").disabled = page <= 1;
+        document.getElementById("logNextBtn").disabled = end >= total;
+
+        if (!res.items.length) {
+          body.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">No chats found.</td></tr>`;
+          return;
+        }
+        body.innerHTML = res.items.map(s => `
+          <tr>
+            <td>#${s.id}</td>
+            <td>${escapeHtml(s.origin_domain || "—")}</td>
+            <td>${s.message_count ?? 0}</td>
+            <td>${formatDate(s.created_at)}</td>
+            <td><button class="btn btn-secondary btn-sm" onclick="viewChat(${s.id})">View Chat</button></td>
+          </tr>
+        `).join("");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function viewChat(sessionId) {
+      document.getElementById("chatModalTitle").textContent = `Chat #${sessionId}`;
+      const body = document.getElementById("chatModalBody");
+      body.innerHTML = "Loading messages...";
+      document.getElementById("chatModal").classList.add("open");
+      try {
+        const messages = await api(`/api/portal/sessions/${sessionId}/messages`);
+        if (!messages.length) {
+          body.innerHTML = `<p style="color:var(--muted);">No messages in this conversation.</p>`;
+          return;
+        }
+        body.innerHTML = messages.map(m => `
+          <div class="chat-bubble ${m.role === "assistant" ? "chat-assistant" : "chat-user"}">
+            <div>${escapeHtml(m.content)}</div>
+            <div class="chat-meta">${m.role === "assistant" ? "Bot" : "Visitor"} · ${formatDate(m.created_at)}</div>
           </div>
         `).join("");
-      } catch (_) {
-        body.innerHTML = `<div class="err">Failed to load messages.</div>`;
+      } catch (err) {
+        body.innerHTML = `<p style="color:var(--danger);">${escapeHtml(err.message)}</p>`;
       }
     }
 
-    function closeTranscript() {
-      transcriptModal.classList.add("hidden");
+    function closeChatModal() {
+      document.getElementById("chatModal").classList.remove("open");
     }
 
-    function renderLeads(rows) {
-      cachedLeads = rows;
-      document.getElementById("stat-leads").textContent = rows.length;
-      document.getElementById("lead-count").textContent = rows.length;
-      const wrap = document.getElementById("leads-wrap");
-      if (!rows.length) {
-        wrap.innerHTML = `<div class="empty">No leads captured yet.</div>`;
-        return;
-      }
-      wrap.innerHTML = `
-        <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Name</th>
-              <th>Contact</th>
-              <th>Notes</th>
-              <th>Domain</th>
-              <th>Captured</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${rows.map((l) => `
-              <tr>
-                <td class="mono">${l.id}</td>
-                <td><strong>${esc(l.name)}</strong></td>
-                <td class="mono">${esc(l.contact)}</td>
-                <td>${esc(l.notes)}</td>
-                <td class="mono">${esc(l.origin_domain || "—")}</td>
-                <td class="mono">${esc(fmtDate(l.created_at))}</td>
-              </tr>
-            `).join("")}
-          </tbody>
-        </table>
-      `;
-    }
-
-    function renderFaqs(rows) {
-      allFaqs = rows;
-      document.getElementById("stat-faqs").textContent = rows.length;
-      const q = (faqSearch.value || "").trim().toLowerCase();
-      const filtered = q
-        ? rows.filter((f) =>
-            (f.question || "").toLowerCase().includes(q) ||
-            (f.answer || "").toLowerCase().includes(q)
-          )
-        : rows;
-
-      cachedFaqs = filtered;
-      document.getElementById("faq-count").textContent = filtered.length;
-      const wrap = document.getElementById("faqs-wrap");
-      if (!filtered.length) {
-        wrap.innerHTML = `<div class="empty">No FAQs found.</div>`;
-        return;
-      }
-      wrap.innerHTML = `
-        <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Question</th>
-              <th>Answer</th>
-              <th>Status</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${filtered.map((f) => `
-              <tr>
-                <td class="mono">${f.id}</td>
-                <td><strong>${esc(f.question)}</strong></td>
-                <td>${esc(f.answer)}</td>
-                <td><span class="badge ${f.is_active ? "ok" : "off"}">${f.is_active ? "Active" : "Paused"}</span></td>
-                <td class="actions">
-                  <button class="secondary" onclick="openEditFaq(${f.id})">Edit</button>
-                  <button class="secondary" onclick="toggleFaq(${f.id}, ${!f.is_active})">
-                    ${f.is_active ? "Pause" : "Activate"}
-                  </button>
-                </td>
-              </tr>
-            `).join("")}
-          </tbody>
-        </table>
-      `;
-    }
-
-    function renderLedger(rows) {
-      document.getElementById("ledger-count").textContent = rows.length;
-      const wrap = document.getElementById("ledger-wrap");
-      if (!rows.length) {
-        wrap.innerHTML = `<div class="empty">No ledger entries yet.</div>`;
-        return;
-      }
-      wrap.innerHTML = `
-        <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Type</th>
-              <th>Delta</th>
-              <th>Balance</th>
-              <th>Description</th>
-              <th>When</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${rows.map((r) => {
-              const isPos = r.credits_delta > 0;
-              return `
-                <tr>
-                  <td class="mono">${r.id}</td>
-                  <td><span class="badge ${isPos ? "ok" : "warn"}">${esc(r.entry_type)}</span></td>
-                  <td class="mono ${isPos ? "pos" : "neg"}">${isPos ? "+" : ""}${r.credits_delta}</td>
-                  <td class="mono"><strong>${r.balance_after}</strong></td>
-                  <td>${esc(r.description)}</td>
-                  <td class="mono">${esc(fmtDate(r.created_at))}</td>
-                </tr>
-              `;
-            }).join("")}
-          </tbody>
-        </table>
-      `;
-    }
-
-    function openEditFaq(faqId) {
-      const f = allFaqs.find((x) => x.id === faqId);
-      if (!f) return;
-      document.getElementById("edit-faq-title").textContent = `Edit FAQ #${f.id}`;
-      document.getElementById("edit-faq-id").value = f.id;
-      document.getElementById("edit-faq-question").value = f.question || "";
-      document.getElementById("edit-faq-answer").value = f.answer || "";
-      editFaqModal.classList.remove("hidden");
-    }
-
-    function closeEditFaq() {
-      editFaqModal.classList.add("hidden");
-    }
-
-    async function toggleFaq(id, isActive) {
-      await apiFetch(`/api/portal/faqs/${id}/toggle`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ is_active: isActive }),
-      });
-      loadAll();
-    }
-
-    function downloadCsv(filename, headers, rows) {
-      const csvCell = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
-      const lines = [
-        headers.map(csvCell).join(","),
-        ...rows.map((r) => r.map(csvCell).join(",")),
-      ];
-      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }
-
-    function exportLeadsCsv() {
-      if (!cachedLeads.length) return alert("No leads to export.");
-      downloadCsv(
-        "leads.csv",
-        ["ID", "Name", "Contact", "Notes", "Domain", "Captured"],
-        cachedLeads.map((l) => [l.id, l.name, l.contact, l.notes, l.origin_domain || "", l.created_at || ""])
-      );
-    }
-
-    function exportFaqsCsv() {
-      if (!cachedFaqs.length) return alert("No FAQs to export.");
-      downloadCsv(
-        "faqs.csv",
-        ["ID", "Question", "Answer", "Status"],
-        cachedFaqs.map((f) => [f.id, f.question, f.answer, f.is_active ? "Active" : "Paused"])
-      );
-    }
-
-    async function loadAll() {
+    // Leads
+    async function loadLeads(page = 1) {
+      if (page < 1) page = 1;
+      state.leadPage = page;
+      const q = encodeURIComponent(document.getElementById("leadSearch").value.trim());
+      const body = document.getElementById("leadTableBody");
+      body.innerHTML = `<tr><td colspan="4" style="color:var(--muted);">Loading...</td></tr>`;
       try {
-        const [me, sessions, leads, faqs, ledger] = await Promise.all([
-          apiFetch("/api/portal/me"),
-          apiFetch("/api/portal/sessions"),
-          apiFetch("/api/portal/leads"),
-          apiFetch("/api/portal/faqs"),
-          apiFetch("/api/portal/ledger"),
-        ]);
-        showApp();
-        renderProfile(me);
-        renderSessions(sessions);
-        renderLeads(leads);
-        renderFaqs(faqs);
-        renderLedger(ledger);
-      } catch (_) {}
-    }
+        const res = await api(`/api/portal/leads?page=${page}&q=${q}`);
+        const total = res.total || 0;
+        const size = res.page_size || 50;
+        const start = total === 0 ? 0 : (page - 1) * size + 1;
+        const end = Math.min(total, page * size);
+        document.getElementById("leadPageInfo").textContent = `Showing ${start}–${end} of ${total}`;
+        document.getElementById("leadPrevBtn").disabled = page <= 1;
+        document.getElementById("leadNextBtn").disabled = end >= total;
 
-    document.getElementById("login-btn").addEventListener("click", async () => {
-      const email = document.getElementById("login-email").value.trim();
-      const password = document.getElementById("login-password").value.trim();
-      if (!email || !password) return;
-      loginErr.classList.add("hidden");
-      try {
-        const res = await fetch("/api/portal/login", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, password }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          loginErr.textContent = data.detail || "Invalid email or password.";
-          loginErr.classList.remove("hidden");
+        if (!res.items.length) {
+          body.innerHTML = `<tr><td colspan="4" style="color:var(--muted);">No inquiries found.</td></tr>`;
           return;
         }
-        sessionStorage.setItem(TOKEN_KEY, data.token);
-        document.getElementById("login-password").value = "";
-        loadAll();
-      } catch (_) {
-        loginErr.textContent = "Unable to connect. Please try again.";
-        loginErr.classList.remove("hidden");
+        body.innerHTML = res.items.map(l => `
+          <tr>
+            <td><strong>${escapeHtml(l.name)}</strong></td>
+            <td>${escapeHtml(l.contact)}</td>
+            <td style="white-space:pre-wrap;">${escapeHtml(l.notes || "—")}</td>
+            <td>${formatDate(l.created_at)}</td>
+          </tr>
+        `).join("");
+      } catch (err) {
+        showToast(err.message, true);
       }
-    });
-
-    document.getElementById("login-password").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") document.getElementById("login-btn").click();
-    });
-
-    document.getElementById("branding-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const statusEl = document.getElementById("branding-status");
-      statusEl.textContent = "Saving...";
-      await apiFetch("/api/portal/branding", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          assistant_name: document.getElementById("b-agent").value.trim(),
-          primary_color: document.getElementById("b-color").value.trim() || "#ea580c",
-          greeting_message: document.getElementById("b-greeting").value.trim(),
-          support_contact: document.getElementById("b-contact").value.trim(),
-        }),
-      });
-      statusEl.textContent = "Saved!";
-      setTimeout(() => { statusEl.textContent = ""; }, 2500);
-      loadAll();
-    });
-
-    document.getElementById("faq-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const question = document.getElementById("faq-question").value.trim();
-      const answer = document.getElementById("faq-answer").value.trim();
-      if (!question || !answer) return;
-      await apiFetch("/api/portal/faqs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, answer, is_active: true }),
-      });
-      document.getElementById("faq-question").value = "";
-      document.getElementById("faq-answer").value = "";
-      loadAll();
-    });
-
-    document.getElementById("edit-faq-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const id = Number(document.getElementById("edit-faq-id").value);
-      const question = document.getElementById("edit-faq-question").value.trim();
-      const answer = document.getElementById("edit-faq-answer").value.trim();
-      if (!id || !question || !answer) return;
-      await apiFetch(`/api/portal/faqs/${id}/update`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, answer }),
-      });
-      closeEditFaq();
-      loadAll();
-    });
-
-    document.getElementById("refresh-btn").addEventListener("click", loadAll);
-    faqSearch.addEventListener("input", () => renderFaqs(allFaqs));
-
-    document.getElementById("logout-btn").addEventListener("click", async () => {
-      const token = getToken();
-      if (token) {
-        await fetch("/api/portal/logout", {
-          method: "POST",
-          headers: { "X-Portal-Token": token },
-        }).catch(() => {});
-      }
-      sessionStorage.removeItem(TOKEN_KEY);
-      showLogin();
-    });
-
-    transcriptModal.addEventListener("click", (e) => {
-      if (e.target === transcriptModal) closeTranscript();
-    });
-    editFaqModal.addEventListener("click", (e) => {
-      if (e.target === editFaqModal) closeEditFaq();
-    });
-
-    if (getToken()) {
-      loadAll();
-    } else {
-      showLogin();
     }
+
+    // Branding
+    document.getElementById("brandingForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await api("/api/portal/branding", {
+          method: "POST",
+          body: JSON.stringify({
+            assistant_name: document.getElementById("brandAssistant").value.trim(),
+            primary_color: document.getElementById("brandColor").value.trim() || "#ea580c",
+            support_contact: document.getElementById("brandContact").value.trim(),
+            greeting_message: document.getElementById("brandGreeting").value.trim(),
+          }),
+        });
+        showToast("Bot look & greeting saved.");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    // Display Preferences
+    document.getElementById("settingsForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const res = await api("/api/portal/settings", {
+          method: "POST",
+          body: JSON.stringify({
+            faq_page_size: Number(document.getElementById("setFaqSize").value),
+            log_page_size: Number(document.getElementById("setLogSize").value),
+            lead_page_size: Number(document.getElementById("setLeadSize").value),
+            timezone: document.getElementById("setTimezone").value.trim() || "Asia/Colombo",
+          }),
+        });
+        state.settings = res.settings;
+        showToast("Display preferences saved.");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    boot();
   </script>
 </body>
 </html>

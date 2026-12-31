@@ -3,928 +3,1123 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>chat_pro — Admin</title>
+  <title>chat_pro — System Admin</title>
   <style>
-    * { box-sizing: border-box; }
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --sidebar-bg: #0b1220;
+      --sidebar-text: #cbd5e1;
+      --sidebar-active: #ea580c;
+      --border: #cbd5e1;
+      --border-light: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #ea580c;
+      --accent-hover: #c2410c;
+      --success-bg: #dcfce7;
+      --success-text: #166534;
+      --muted-bg: #e2e8f0;
+      --danger: #dc2626;
+      --radius: 8px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, sans-serif;
-      background: #f8fafc;
-      color: #0f172a;
-      font-size: 13px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.45;
     }
-    header {
-      background: #fff;
-      border-bottom: 2px solid #ea580c;
-      padding: 10px 18px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .brand { font-weight: 700; font-size: 15px; color: #ea580c; letter-spacing: 0.2px; }
-    .controls { display: flex; align-items: center; gap: 8px; }
-    input, select, textarea, button {
-      font-family: inherit;
-      font-size: 12px;
-      padding: 6px 10px;
-      border-radius: 5px;
-      border: 1px solid #cbd5e1;
-      background: #fff;
-    }
-    textarea { resize: vertical; min-height: 36px; }
-    button {
-      background: #ea580c;
-      color: #fff;
-      border: none;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    button:hover { background: #c2410c; }
-    button.secondary { background: #fff; color: #334155; border: 1px solid #cbd5e1; }
-    button.secondary:hover { background: #f1f5f9; }
-    main { max-width: 1220px; margin: 18px auto; padding: 0 16px; display: flex; flex-direction: column; gap: 18px; }
-    .card {
-      background: #fff;
-      border: 1px solid #e2e8f0;
-      border-radius: 6px;
-      overflow: hidden;
-    }
-    .card-hdr {
-      padding: 9px 14px;
-      background: #f1f5f9;
-      border-bottom: 1px solid #e2e8f0;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-weight: 700;
-      font-size: 13px;
-    }
-    .tenant-form {
-      display: grid;
-      grid-template-columns: 1.2fr 0.9fr 90px 1.2fr 80px 80px auto;
-      gap: 8px;
-      padding: 10px 14px;
-      border-bottom: 1px solid #e2e8f0;
-      background: #fff7ed;
-      align-items: center;
-    }
-    .faq-form {
-      display: grid;
-      grid-template-columns: 180px 1fr 1.4fr auto;
-      gap: 8px;
-      padding: 10px 14px;
-      border-bottom: 1px solid #e2e8f0;
-      background: #fff7ed;
-      align-items: start;
-    }
-    table { width: 100%; border-collapse: collapse; }
-    th, td {
-      padding: 7px 12px;
-      text-align: left;
-      border-bottom: 1px solid #f1f5f9;
-      vertical-align: top;
-    }
-    th {
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
-      color: #475569;
-      background: #f8fafc;
-    }
-    tr:hover td { background: #fff7ed; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
-    .swatch {
-      display: inline-block;
-      width: 12px;
-      height: 12px;
-      border-radius: 3px;
-      vertical-align: middle;
-      margin-right: 5px;
-      border: 1px solid rgba(0,0,0,0.15);
-    }
-    .badge {
-      display: inline-block;
-      padding: 2px 6px;
-      border-radius: 4px;
-      font-size: 11px;
-      font-weight: 600;
-    }
-    .ok { background: #dcfce7; color: #166534; }
-    .warn { background: #fef3c7; color: #92400e; }
-    .off { background: #fee2e2; color: #991b1b; }
-    .pos { color: #166534; font-weight: 700; }
-    .neg { color: #991b1b; font-weight: 700; }
-    .err { color: #b91c1c; font-weight: 600; padding: 10px 14px; }
-    .empty { color: #64748b; padding: 12px 14px; }
-    .actions { display: flex; gap: 5px; white-space: nowrap; flex-wrap: wrap; }
-    #login-bar {
-      max-width: 420px;
-      margin: 80px auto;
-      background: #fff;
-      border: 1px solid #e2e8f0;
-      border-top: 3px solid #ea580c;
-      border-radius: 6px;
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.45);
+
+    /* Login */
+    .login-wrap {
+      min-height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
-      z-index: 1000;
-      padding: 16px;
+      padding: 24px;
     }
-    .modal {
+    .login-card {
       width: 100%;
-      max-width: 480px;
-      background: #fff;
-      border-radius: 6px;
-      border-top: 3px solid #ea580c;
-      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
-      overflow: hidden;
+      max-width: 380px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 28px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
     }
-    .modal-hdr {
-      padding: 12px 16px;
-      background: #f8fafc;
-      border-bottom: 1px solid #e2e8f0;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-weight: 700;
-    }
-    .modal-body {
-      padding: 16px;
+    .login-card h1 { font-size: 20px; margin-bottom: 6px; }
+    .login-card p { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+
+    /* Shell */
+    .app-shell { display: none; min-height: 100vh; }
+    .sidebar {
+      width: 230px;
+      background: var(--sidebar-bg);
+      color: var(--sidebar-text);
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      padding: 18px 12px;
     }
-    .field { display: flex; flex-direction: column; gap: 4px; }
-    .field label { font-size: 11px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.3px; }
-    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .modal-ftr {
-      padding: 12px 16px;
+    .brand {
+      padding: 0 10px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      margin-bottom: 14px;
+    }
+    .brand-title { color: #fff; font-weight: 700; font-size: 16px; }
+    .brand-sub { font-size: 11px; color: #94a3b8; margin-top: 2px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+    .nav-btn {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      color: var(--sidebar-text);
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      margin-bottom: 3px;
+    }
+    .nav-btn:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
+    .nav-btn.active { background: var(--sidebar-active); color: #fff; }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .version-tag { font-size: 11px; color: #64748b; padding: 0 12px 8px; }
+
+    .main {
+      margin-left: 230px;
+      padding: 22px 28px;
+      max-width: 1360px;
+    }
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .page-header h2 { font-size: 20px; font-weight: 700; }
+    .page-header p { font-size: 13px; color: var(--muted); }
+
+    .section { display: none; }
+    .section.active { display: block; }
+
+    /* Cards */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .stat-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.03em; }
+    .stat-value { font-size: 24px; font-weight: 700; }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+
+    /* Inputs & Buttons */
+    label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 5px; color: var(--text); }
+    input[type="text"], input[type="email"], input[type="password"], input[type="number"], textarea, select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+    }
+    textarea { resize: vertical; min-height: 80px; }
+    .form-group { margin-bottom: 12px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 7px 13px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: #fff; color: var(--text); border-color: var(--border); }
+    .btn-secondary:hover { background: var(--bg); }
+    .btn-sm { padding: 4px 9px; font-size: 12px; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .toolbar select { width: auto; min-width: 190px; }
+    .toolbar input[type="text"] { max-width: 280px; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
       background: #f8fafc;
-      border-top: 1px solid #e2e8f0;
+      white-space: nowrap;
+    }
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-light);
+      vertical-align: top;
+    }
+    tr:last-child td { border-bottom: none; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-active { background: var(--success-bg); color: var(--success-text); }
+    .badge-paused { background: var(--muted-bg); color: var(--muted); }
+
+    .actions-cell { display: flex; gap: 5px; flex-wrap: wrap; }
+
+    .pagination {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-light);
+      font-size: 12px;
+      color: var(--muted);
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .pagination-btns { display: flex; gap: 6px; }
+
+    /* Modals */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 10px;
+      width: 100%;
+      max-width: 600px;
+      max-height: 86vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    }
+    .modal-header {
+      padding: 15px 18px;
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-header h3 { font-size: 15px; }
+    .modal-body { padding: 16px 18px; overflow-y: auto; flex: 1; }
+    .modal-footer {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border-light);
       display: flex;
       justify-content: flex-end;
       gap: 8px;
     }
-    .hidden { display: none !important; }
+
+    /* Chat bubbles */
+    .chat-bubble {
+      padding: 10px 13px;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      max-width: 85%;
+      font-size: 13px;
+      white-space: pre-wrap;
+    }
+    .chat-user { background: var(--bg); margin-right: auto; }
+    .chat-assistant { background: #fff7ed; border: 1px solid #fed7aa; margin-left: auto; }
+    .chat-meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 6px;
+      font-size: 13px;
+      display: none;
+      z-index: 200;
+    }
+    .toast.error { background: var(--danger); }
+
+    @media (max-width: 860px) {
+      .sidebar { position: static; width: 100%; height: auto; }
+      .main { margin-left: 0; padding: 16px; }
+      .form-row { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
-  <div id="login-bar">
-    <div class="brand">chat_pro Admin</div>
-    <label for="admin-key-input">Enter your <strong>ADMIN_KEY</strong>:</label>
-    <input id="admin-key-input" type="password" placeholder="Admin key..." autocomplete="off" />
-    <button id="login-btn">Unlock Dashboard</button>
-    <div id="login-err" class="err hidden"></div>
+
+  <!-- Login -->
+  <div id="loginView" class="login-wrap">
+    <div class="login-card">
+      <h1>chat_pro Admin</h1>
+      <p>Enter your admin key to manage tenants, logs, and settings.</p>
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="adminKeyInput">Admin Key</label>
+          <input type="password" id="adminKeyInput" required placeholder="X-Admin-Key" />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Unlock Console</button>
+      </form>
+    </div>
   </div>
 
-  <div id="app" class="hidden">
-    <header>
-      <div class="brand">chat_pro — Admin Console</div>
-      <div class="controls">
-        <button id="refresh-btn">Refresh</button>
-        <button id="logout-btn" class="secondary">Lock</button>
+  <!-- App Shell -->
+  <div id="appShell" class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-title">chat_pro</div>
+        <div class="brand-sub">System Admin</div>
       </div>
-    </header>
 
-    <main>
-      <section class="card">
-        <div class="card-hdr">
-          <span>Tenants</span>
-          <span id="tenant-count" class="mono">0</span>
+      <button class="nav-btn active" data-section="overview">Overview</button>
+      <button class="nav-btn" data-section="tenants">Tenants</button>
+      <button class="nav-btn" data-section="faqs">FAQ Inspector</button>
+      <button class="nav-btn" data-section="logs">Global Chat Logs</button>
+      <button class="nav-btn" data-section="leads">Leads</button>
+      <button class="nav-btn" data-section="ledger">Token Ledger</button>
+
+      <div class="sidebar-footer">
+        <div class="version-tag">v2.0 Admin Console</div>
+        <button class="nav-btn" id="logoutBtn">Lock / Sign Out</button>
+      </div>
+    </aside>
+
+    <main class="main">
+
+      <!-- Overview -->
+      <section id="sec-overview" class="section active">
+        <div class="page-header">
+          <div>
+            <h2>System Overview</h2>
+            <p>Live totals across all tenants.</p>
+          </div>
+          <button class="btn btn-secondary btn-sm" onclick="loadOverview()">Refresh</button>
         </div>
-        <form class="tenant-form" id="tenant-form">
-          <input id="t-biz" type="text" placeholder="Business name" required />
-          <input id="t-agent" type="text" placeholder="Agent name (e.g. Alex)" />
-          <input id="t-color" type="text" value="#ea580c" placeholder="#ea580c" />
-          <input id="t-domains" type="text" placeholder="Allowed domains (comma-separated)" />
-          <input id="t-coins" type="number" min="0" value="100" title="Initial coins" />
-          <input id="t-cost" type="number" min="0" value="1" title="Coins per reply" />
-          <button type="submit">Add Tenant</button>
-        </form>
-        <div id="tenants-wrap"></div>
+        <div class="cards-grid">
+          <div class="stat-card"><div class="stat-label">Tenants (Active / Total)</div><div class="stat-value" id="ovTenants">—</div></div>
+          <div class="stat-card"><div class="stat-label">Total Tokens Remaining</div><div class="stat-value" id="ovTokens">—</div></div>
+          <div class="stat-card"><div class="stat-label">Total FAQs</div><div class="stat-value" id="ovFaqs">—</div></div>
+          <div class="stat-card"><div class="stat-label">Total Chat Sessions</div><div class="stat-value" id="ovSessions">—</div></div>
+          <div class="stat-card"><div class="stat-label">Total Leads</div><div class="stat-value" id="ovLeads">—</div></div>
+        </div>
       </section>
 
-      <section class="card">
-        <div class="card-hdr">
-          <span>Leads</span>
-          <div class="controls">
-            <select id="tenant-filter">
-              <option value="0">All Tenants</option>
-            </select>
-            <span id="lead-count" class="mono">0</span>
-            <button type="button" class="secondary" onclick="exportLeadsCsv()">Export CSV</button>
+      <!-- Tenants -->
+      <section id="sec-tenants" class="section">
+        <div class="page-header">
+          <div>
+            <h2>Tenants</h2>
+            <p>Manage client bots, domains, credits, portal logins, and per-tenant page settings.</p>
+          </div>
+          <button class="btn btn-primary" onclick="openTenantModal()">+ New Tenant</button>
+        </div>
+
+        <div class="panel">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Business / Key</th>
+                  <th>Domains</th>
+                  <th>Credits</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="tenantsTableBody">
+                <tr><td colspan="6" style="color:var(--muted);">Loading...</td></tr>
+              </tbody>
+            </table>
           </div>
         </div>
-        <div id="leads-wrap"></div>
       </section>
 
-      <section class="card">
-        <div class="card-hdr">
-          <span>FAQs</span>
-          <div class="controls">
-            <select id="faq-filter">
-              <option value="0">All Tenants</option>
-            </select>
-            <span id="faq-count" class="mono">0</span>
-            <button type="button" class="secondary" onclick="exportFaqsCsv()">Export CSV</button>
+      <!-- FAQs -->
+      <section id="sec-faqs" class="section">
+        <div class="page-header">
+          <div>
+            <h2>FAQ Inspector</h2>
+            <p>Browse, search, and edit FAQs across tenants with SQL pagination.</p>
+          </div>
+          <button class="btn btn-primary" onclick="openFaqModal()">+ Add FAQ</button>
+        </div>
+
+        <div class="panel">
+          <div class="toolbar">
+            <select id="faqTenantFilter" onchange="loadFaqs(1)"></select>
+            <input type="text" id="faqSearch" placeholder="Search question or answer..." />
+            <button class="btn btn-secondary btn-sm" onclick="loadFaqs(1)">Search</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Tenant</th>
+                  <th style="width:28%;">Question</th>
+                  <th>Answer</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="faqTableBody"></tbody>
+            </table>
+          </div>
+          <div class="pagination">
+            <span id="faqPageInfo">—</span>
+            <div class="pagination-btns">
+              <button class="btn btn-secondary btn-sm" id="faqPrevBtn" onclick="loadFaqs(state.faqPage - 1)">Previous</button>
+              <button class="btn btn-secondary btn-sm" id="faqNextBtn" onclick="loadFaqs(state.faqPage + 1)">Next</button>
+            </div>
           </div>
         </div>
-        <form class="faq-form" id="faq-form">
-          <select id="faq-tenant-select" required></select>
-          <input id="faq-question" type="text" placeholder="Question (e.g. What are your hours?)" required />
-          <textarea id="faq-answer" placeholder="Official answer..." required></textarea>
-          <button type="submit">Add FAQ</button>
-        </form>
-        <div id="faqs-wrap"></div>
       </section>
 
-      <section class="card">
-        <div class="card-hdr">
-          <span>Usage Ledger</span>
-          <div class="controls">
-            <select id="ledger-filter">
-              <option value="0">All Tenants</option>
-            </select>
-            <span id="ledger-count" class="mono">0</span>
-            <button type="button" class="secondary" onclick="exportLedgerCsv()">Export CSV</button>
+      <!-- Global Chat Logs -->
+      <section id="sec-logs" class="section">
+        <div class="page-header">
+          <div>
+            <h2>Global Chat Logs</h2>
+            <p>Inspect live chat sessions across all tenants.</p>
           </div>
         </div>
-        <div id="ledger-wrap"></div>
+
+        <div class="panel">
+          <div class="toolbar">
+            <select id="logTenantFilter" onchange="loadSessions(1)"></select>
+            <input type="text" id="logSearch" placeholder="Search domain, tenant, or ID..." />
+            <button class="btn btn-secondary btn-sm" onclick="loadSessions(1)">Search</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Chat #</th>
+                  <th>Tenant</th>
+                  <th>Origin Domain</th>
+                  <th>Messages</th>
+                  <th>Started</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="logTableBody"></tbody>
+            </table>
+          </div>
+          <div class="pagination">
+            <span id="logPageInfo">—</span>
+            <div class="pagination-btns">
+              <button class="btn btn-secondary btn-sm" id="logPrevBtn" onclick="loadSessions(state.logPage - 1)">Previous</button>
+              <button class="btn btn-secondary btn-sm" id="logNextBtn" onclick="loadSessions(state.logPage + 1)">Next</button>
+            </div>
+          </div>
+        </div>
       </section>
+
+      <!-- Leads -->
+      <section id="sec-leads" class="section">
+        <div class="page-header">
+          <div>
+            <h2>Leads</h2>
+            <p>Audit captured customer leads across tenants.</p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="toolbar">
+            <select id="leadTenantFilter" onchange="loadLeads(1)"></select>
+            <input type="text" id="leadSearch" placeholder="Search name, contact, notes..." />
+            <button class="btn btn-secondary btn-sm" onclick="loadLeads(1)">Search</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tenant</th>
+                  <th>Name</th>
+                  <th>Contact</th>
+                  <th>Notes</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody id="leadTableBody"></tbody>
+            </table>
+          </div>
+          <div class="pagination">
+            <span id="leadPageInfo">—</span>
+            <div class="pagination-btns">
+              <button class="btn btn-secondary btn-sm" id="leadPrevBtn" onclick="loadLeads(state.leadPage - 1)">Previous</button>
+              <button class="btn btn-secondary btn-sm" id="leadNextBtn" onclick="loadLeads(state.leadPage + 1)">Next</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Token Ledger -->
+      <section id="sec-ledger" class="section">
+        <div class="page-header">
+          <div>
+            <h2>Token Ledger</h2>
+            <p>Credits top-ups and usage history.</p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="toolbar">
+            <select id="ledgerTenantFilter" onchange="loadLedger(1)"></select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Tenant</th>
+                  <th>Type</th>
+                  <th>Delta</th>
+                  <th>Balance</th>
+                  <th>Description</th>
+                </tr>
+              </thead>
+              <tbody id="ledgerTableBody"></tbody>
+            </table>
+          </div>
+          <div class="pagination">
+            <span id="ledgerPageInfo">—</span>
+            <div class="pagination-btns">
+              <button class="btn btn-secondary btn-sm" id="ledgerPrevBtn" onclick="loadLedger(state.ledgerPage - 1)">Previous</button>
+              <button class="btn btn-secondary btn-sm" id="ledgerNextBtn" onclick="loadLedger(state.ledgerPage + 1)">Next</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
     </main>
   </div>
 
-  <!-- Edit Tenant Modal -->
-  <div id="edit-modal" class="modal-backdrop hidden">
-    <form class="modal" id="edit-tenant-form">
-      <div class="modal-hdr">
-        <span id="edit-modal-title">Edit Tenant</span>
-        <button type="button" class="secondary" onclick="closeEditModal()">Close</button>
+  <!-- Tenant Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop">
+    <div class="modal" style="max-width:480px;">
+      <div class="modal-header">
+        <h3 id="settingsModalTitle">Tenant Display Settings</h3>
+        <button class="btn btn-secondary btn-sm" onclick="closeModal('settingsModal')">Close</button>
       </div>
-      <div class="modal-body">
-        <input id="edit-id" type="hidden" />
-        <div class="field">
-          <label for="edit-biz">Business Name</label>
-          <input id="edit-biz" type="text" required />
-        </div>
-        <div class="field-row">
-          <div class="field">
-            <label for="edit-agent">Agent Name</label>
-            <input id="edit-agent" type="text" placeholder="e.g. Sam" />
+      <form id="settingsForm">
+        <div class="modal-body">
+          <input type="hidden" id="setTenantId" />
+          <div class="form-row">
+            <div class="form-group">
+              <label for="setFaqSize">FAQ Page Size</label>
+              <input type="number" id="setFaqSize" min="10" max="200" required />
+            </div>
+            <div class="form-group">
+              <label for="setLogSize">Log Page Size</label>
+              <input type="number" id="setLogSize" min="10" max="200" required />
+            </div>
           </div>
-          <div class="field">
-            <label for="edit-color">Primary Color</label>
-            <input id="edit-color" type="text" placeholder="#ea580c" />
-          </div>
-        </div>
-        <div class="field">
-          <label for="edit-greeting">Greeting Message</label>
-          <textarea id="edit-greeting" placeholder="Leave blank for default greeting..."></textarea>
-        </div>
-        <div class="field-row">
-          <div class="field">
-            <label for="edit-contact">Support Contact</label>
-            <input id="edit-contact" type="text" placeholder="Email, phone, or URL" />
-          </div>
-          <div class="field">
-            <label for="edit-cost">Coins per Reply</label>
-            <input id="edit-cost" type="number" min="0" value="1" />
+          <div class="form-row">
+            <div class="form-group">
+              <label for="setLeadSize">Lead Page Size</label>
+              <input type="number" id="setLeadSize" min="10" max="200" required />
+            </div>
+            <div class="form-group">
+              <label for="setTimezone">Timezone</label>
+              <input type="text" id="setTimezone" required />
+            </div>
           </div>
         </div>
-      </div>
-      <div class="modal-ftr">
-        <button type="button" class="secondary" onclick="closeEditModal()">Cancel</button>
-        <button type="submit">Save Changes</button>
-      </div>
-    </form>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('settingsModal')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Settings</button>
+        </div>
+      </form>
+    </div>
   </div>
 
-  <!-- Edit FAQ Modal -->
-  <div id="edit-faq-modal" class="modal-backdrop hidden">
-    <form class="modal" id="edit-faq-form">
-      <div class="modal-hdr">
-        <span id="edit-faq-modal-title">Edit FAQ</span>
-        <button type="button" class="secondary" onclick="closeEditFaqModal()">Close</button>
+  <!-- Create/Edit Tenant Modal -->
+  <div id="tenantModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="tenantModalTitle">New Tenant</h3>
+        <button class="btn btn-secondary btn-sm" onclick="closeModal('tenantModal')">Close</button>
       </div>
-      <div class="modal-body">
-        <input id="edit-faq-id" type="hidden" />
-        <div class="field">
-          <label for="edit-faq-question">Question</label>
-          <input id="edit-faq-question" type="text" required />
+      <form id="tenantForm">
+        <div class="modal-body">
+          <input type="hidden" id="tEditId" />
+          <div class="form-row">
+            <div class="form-group">
+              <label for="tBusiness">Business Name</label>
+              <input type="text" id="tBusiness" required />
+            </div>
+            <div class="form-group">
+              <label for="tAssistant">Assistant Name</label>
+              <input type="text" id="tAssistant" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="tColor">Primary Color</label>
+              <input type="text" id="tColor" value="#ea580c" />
+            </div>
+            <div class="form-group">
+              <label for="tCost">Coins per Reply</label>
+              <input type="number" id="tCost" min="0" value="1" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="tContact">Support Contact</label>
+            <input type="text" id="tContact" />
+          </div>
+          <div class="form-group">
+            <label for="tGreeting">Greeting Message</label>
+            <textarea id="tGreeting"></textarea>
+          </div>
+          <div id="tCreateOnly">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="tDomains">Allowed Domains (comma-separated)</label>
+                <input type="text" id="tDomains" placeholder="reset.lk, www.reset.lk" />
+              </div>
+              <div class="form-group">
+                <label for="tInitialCoins">Initial Coins</label>
+                <input type="number" id="tInitialCoins" min="0" value="100" />
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="field">
-          <label for="edit-faq-answer">Answer</label>
-          <textarea id="edit-faq-answer" rows="5" required></textarea>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('tenantModal')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Tenant</button>
         </div>
-      </div>
-      <div class="modal-ftr">
-        <button type="button" class="secondary" onclick="closeEditFaqModal()">Cancel</button>
-        <button type="submit">Save Changes</button>
-      </div>
-    </form>
+      </form>
+    </div>
   </div>
+
+  <!-- FAQ Modal -->
+  <div id="faqModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="faqModalTitle">Add FAQ</h3>
+        <button class="btn btn-secondary btn-sm" onclick="closeModal('faqModal')">Close</button>
+      </div>
+      <form id="faqForm">
+        <div class="modal-body">
+          <input type="hidden" id="faqEditId" />
+          <div class="form-group" id="faqTenantGroup">
+            <label for="faqTenantId">Tenant</label>
+            <select id="faqTenantId"></select>
+          </div>
+          <div class="form-group">
+            <label for="faqQuestion">Question</label>
+            <input type="text" id="faqQuestion" required />
+          </div>
+          <div class="form-group">
+            <label for="faqAnswer">Answer</label>
+            <textarea id="faqAnswer" required></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('faqModal')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save FAQ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- View Chat Modal -->
+  <div id="chatModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="chatModalTitle">View Chat</h3>
+        <button class="btn btn-secondary btn-sm" onclick="closeModal('chatModal')">Close</button>
+      </div>
+      <div class="modal-body" id="chatModalBody">Loading...</div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
 
   <script>
-    const KEY_STORAGE = "chat_pro_admin_key";
-    const LOW_COIN_THRESHOLD = 20;
+    const state = {
+      adminKey: localStorage.getItem("chat_pro_admin_key") || "",
+      tenants: [],
+      faqPage: 1,
+      logPage: 1,
+      leadPage: 1,
+      ledgerPage: 1,
+    };
 
-    const loginBar = document.getElementById("login-bar");
-    const app = document.getElementById("app");
-    const keyInput = document.getElementById("admin-key-input");
-    const loginErr = document.getElementById("login-err");
-    const tenantsWrap = document.getElementById("tenants-wrap");
-    const leadsWrap = document.getElementById("leads-wrap");
-    const faqsWrap = document.getElementById("faqs-wrap");
-    const ledgerWrap = document.getElementById("ledger-wrap");
-    const tenantFilter = document.getElementById("tenant-filter");
-    const faqFilter = document.getElementById("faq-filter");
-    const ledgerFilter = document.getElementById("ledger-filter");
-    const faqTenantSelect = document.getElementById("faq-tenant-select");
-    const tenantCount = document.getElementById("tenant-count");
-    const leadCount = document.getElementById("lead-count");
-    const faqCount = document.getElementById("faq-count");
-    const ledgerCount = document.getElementById("ledger-count");
-    const editModal = document.getElementById("edit-modal");
-    const editFaqModal = document.getElementById("edit-faq-modal");
-
-    let cachedTenants = [];
-    let cachedLeads = [];
-    let cachedLedger = [];
-    let cachedFaqs = [];
-
-    function getKey() {
-      return sessionStorage.getItem(KEY_STORAGE) || "";
+    function showToast(msg, isError = false) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.className = "toast" + (isError ? " error" : "");
+      el.style.display = "block";
+      setTimeout(() => { el.style.display = "none"; }, 3000);
     }
 
-    function esc(str) {
-      return String(str ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
 
-    async function apiFetch(path, options = {}) {
-      const headers = { "X-Admin-Key": getKey(), ...(options.headers || {}) };
-      const res = await fetch(path, { ...options, headers });
+    function formatDate(iso) {
+      if (!iso) return "—";
+      try { return new Date(iso).toLocaleString(); } catch { return iso; }
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+    async function api(path, opts = {}) {
+      const headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
+      if (state.adminKey) headers["X-Admin-Key"] = state.adminKey;
+      const res = await fetch(path, Object.assign({}, opts, { headers }));
       if (res.status === 401) {
-        sessionStorage.removeItem(KEY_STORAGE);
-        showLogin("Invalid admin key.");
-        throw new Error("Unauthorized");
+        localStorage.removeItem("chat_pro_admin_key");
+        state.adminKey = "";
+        showLogin();
+        throw new Error("Invalid admin key.");
       }
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        alert(err.detail || `Request failed (HTTP ${res.status})`);
-        throw new Error(`HTTP ${res.status}`);
-      }
-      return res.json();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "Request failed");
+      return data;
     }
 
-    function showLogin(msg = "") {
-      app.classList.add("hidden");
-      loginBar.classList.remove("hidden");
-      if (msg) {
-        loginErr.textContent = msg;
-        loginErr.classList.remove("hidden");
-      } else {
-        loginErr.classList.add("hidden");
-      }
-      keyInput.focus();
+    function showLogin() {
+      document.getElementById("loginView").style.display = "flex";
+      document.getElementById("appShell").style.display = "none";
     }
-
     function showApp() {
-      loginBar.classList.add("hidden");
-      app.classList.remove("hidden");
+      document.getElementById("loginView").style.display = "none";
+      document.getElementById("appShell").style.display = "block";
     }
 
-    function renderTenants(rows) {
-      cachedTenants = rows;
-      tenantCount.textContent = rows.length;
-      const curLeadFilter = tenantFilter.value;
-      const curFaqFilter = faqFilter.value;
-      const curLedgerFilter = ledgerFilter.value;
-      const curFaqTenant = faqTenantSelect.value;
-
-      const optionsHtml = `<option value="0">All Tenants</option>` +
-        rows.map((t) => `<option value="${t.id}">${esc(t.business_name)}</option>`).join("");
-      tenantFilter.innerHTML = optionsHtml;
-      faqFilter.innerHTML = optionsHtml;
-      ledgerFilter.innerHTML = optionsHtml;
-      faqTenantSelect.innerHTML = rows.map((t) => `<option value="${t.id}">${esc(t.business_name)}</option>`).join("");
-
-      if ([...tenantFilter.options].some((o) => o.value === curLeadFilter)) tenantFilter.value = curLeadFilter;
-      if ([...faqFilter.options].some((o) => o.value === curFaqFilter)) faqFilter.value = curFaqFilter;
-      if ([...ledgerFilter.options].some((o) => o.value === curLedgerFilter)) ledgerFilter.value = curLedgerFilter;
-      if ([...faqTenantSelect.options].some((o) => o.value === curFaqTenant)) faqTenantSelect.value = curFaqTenant;
-
-      if (!rows.length) {
-        tenantsWrap.innerHTML = `<div class="empty">No tenants found.</div>`;
-        return;
-      }
-      tenantsWrap.innerHTML = `
-        <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Business</th>
-              <th>Public Key</th>
-              <th>Agent</th>
-              <th>Color</th>
-              <th>Allowed Domains</th>
-              <th>Coins</th>
-              <th>Cost</th>
-              <th>Status</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${rows.map((t) => {
-              const domains = (t.allowed_domains || []).length
-                ? t.allowed_domains.join(", ")
-                : "Any (unrestricted)";
-              const coinFlag = t.tokens_remaining <= 0
-                ? ` <span class="badge off">Empty</span>`
-                : t.tokens_remaining < LOW_COIN_THRESHOLD
-                  ? ` <span class="badge warn">Low</span>`
-                  : "";
-              return `
-                <tr>
-                  <td class="mono">${t.id}</td>
-                  <td><strong>${esc(t.business_name)}</strong></td>
-                  <td class="mono">${esc(t.public_key)}</td>
-                  <td>${esc(t.assistant_name)}</td>
-                  <td class="mono"><span class="swatch" style="background:${esc(t.primary_color)}"></span>${esc(t.primary_color)}</td>
-                  <td class="mono">${esc(domains)}</td>
-                  <td class="mono"><strong>${t.tokens_remaining}</strong>${coinFlag}</td>
-                  <td class="mono">${t.coins_per_reply}</td>
-                  <td><span class="badge ${t.is_active ? "ok" : "off"}">${t.is_active ? "Active" : "Paused"}</span></td>
-                  <td class="actions">
-                  <button class="secondary" onclick="openEditModal(${t.id})">Edit</button>
-                  <button class="secondary" onclick="copyEmbed('${esc(t.public_key)}')">Embed</button>
-                  <button class="secondary" onclick="editDomains(${t.id})">Domains</button>
-                  <button class="secondary" onclick="setPortalLogin(${t.id})">Portal Login</button>
-                  <button class="secondary" onclick="topupCoins(${t.id})">+ Coins</button>
-                  <button class="secondary" onclick="toggleTenant(${t.id}, ${!t.is_active})">${t.is_active ? "Pause" : "Activate"}</button>
-                  </td>
-                </tr>
-              `;
-            }).join("")}
-          </tbody>
-        </table>
-      `;
+    function switchSection(name) {
+      document.querySelectorAll(".nav-btn[data-section]").forEach(b => b.classList.toggle("active", b.dataset.section === name));
+      document.querySelectorAll(".section").forEach(s => s.classList.toggle("active", s.id === `sec-${name}`));
+      if (name === "overview") loadOverview();
+      if (name === "tenants") loadTenants();
+      if (name === "faqs") loadFaqs(state.faqPage);
+      if (name === "logs") loadSessions(state.logPage);
+      if (name === "leads") loadLeads(state.leadPage);
+      if (name === "ledger") loadLedger(state.ledgerPage);
     }
 
-    function openEditModal(tenantId) {
-      const t = cachedTenants.find((x) => x.id === tenantId);
-      if (!t) return;
-      document.getElementById("edit-modal-title").textContent = `Edit Tenant #${t.id}`;
-      document.getElementById("edit-id").value = t.id;
-      document.getElementById("edit-biz").value = t.business_name || "";
-      document.getElementById("edit-agent").value = t.assistant_name || "";
-      document.getElementById("edit-color").value = t.primary_color || "#ea580c";
-      document.getElementById("edit-greeting").value = t.greeting_message || "";
-      document.getElementById("edit-contact").value = t.support_contact || "";
-      document.getElementById("edit-cost").value = t.coins_per_reply ?? 1;
-      editModal.classList.remove("hidden");
-    }
+    document.querySelectorAll(".nav-btn[data-section]").forEach(btn => {
+      btn.addEventListener("click", () => switchSection(btn.dataset.section));
+    });
 
-    function closeEditModal() {
-      editModal.classList.add("hidden");
-    }
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      state.adminKey = document.getElementById("adminKeyInput").value.trim();
+      localStorage.setItem("chat_pro_admin_key", state.adminKey);
+      await boot();
+    });
 
-    function openEditFaqModal(faqId) {
-      const f = cachedFaqs.find((x) => x.id === faqId);
-      if (!f) return;
-      document.getElementById("edit-faq-modal-title").textContent = `Edit FAQ #${f.id} (${f.business_name})`;
-      document.getElementById("edit-faq-id").value = f.id;
-      document.getElementById("edit-faq-question").value = f.question || "";
-      document.getElementById("edit-faq-answer").value = f.answer || "";
-      editFaqModal.classList.remove("hidden");
-    }
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      localStorage.removeItem("chat_pro_admin_key");
+      state.adminKey = "";
+      showLogin();
+    });
 
-    function closeEditFaqModal() {
-      editFaqModal.classList.add("hidden");
-    }
-
-    async function copyEmbed(publicKey) {
-      const origin = window.location.origin;
-      const snippet = `<script src="${origin}/widget.js" data-tenant="${publicKey}"><\/script>`;
+    async function boot() {
+      if (!state.adminKey) return showLogin();
       try {
-        await navigator.clipboard.writeText(snippet);
-        alert(`Copied embed code:\n\n${snippet}`);
-      } catch (_) {
-        prompt("Copy this embed code:", snippet);
-      }
-    }
-
-    async function editDomains(tenantId) {
-      const t = cachedTenants.find((x) => x.id === tenantId);
-      if (!t) return;
-      const current = (t.allowed_domains || []).join(", ");
-      const raw = prompt(
-        `Allowed domains for ${t.business_name} (comma-separated, leave blank for unrestricted):`,
-        current
-      );
-      if (raw === null) return;
-      const allowed_domains = raw.split(",").map((d) => d.trim()).filter(Boolean);
-      await apiFetch(`/api/admin/tenants/${tenantId}/domains`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ allowed_domains }),
-      });
-      loadAll();
-    }
-
-    async function setPortalLogin(tenantId) {
-  const t = cachedTenants.find((x) => x.id === tenantId);
-  if (!t) return;
-  const email = prompt(`Portal email for ${t.business_name}:`, t.portal_email || "");
-  if (email === null) return;
-  const cleanEmail = email.trim();
-  if (!cleanEmail) return alert("Portal email cannot be empty.");
-
-  const password = prompt(
-    `Set portal password for ${cleanEmail} (leave blank to keep existing password):`,
-    ""
-  );
-  if (password === null) return;
-
-  await apiFetch(`/api/admin/tenants/${tenantId}/portal-access`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      portal_email: cleanEmail,
-      portal_password: password.trim(),
-    }),
-  });
-  alert(`Portal login updated for ${t.business_name}.\n\nURL: ${window.location.origin}/portal\nEmail: ${cleanEmail}`);
-  loadAll();
-}
-
-
-    async function topupCoins(tenantId) {
-      const t = cachedTenants.find((x) => x.id === tenantId);
-      if (!t) return;
-      const raw = prompt(`Add coins to ${t.business_name} (current: ${t.tokens_remaining}):`, "100");
-      if (raw === null) return;
-      const credits = parseInt(raw, 10);
-      if (!credits || credits <= 0) {
-        alert("Enter a positive number of coins.");
-        return;
-      }
-      await apiFetch(`/api/admin/tenants/${tenantId}/topup`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ credits, description: "Admin dashboard top-up" }),
-      });
-      loadAll();
-    }
-
-    async function toggleTenant(tenantId, isActive) {
-      await apiFetch(`/api/admin/tenants/${tenantId}/toggle`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ is_active: isActive }),
-      });
-      loadAll();
-    }
-
-    function renderLeads(rows) {
-      cachedLeads = rows;
-      leadCount.textContent = rows.length;
-      if (!rows.length) {
-        leadsWrap.innerHTML = `<div class="empty">No leads captured yet.</div>`;
-        return;
-      }
-      leadsWrap.innerHTML = `
-        <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Business</th>
-              <th>Name</th>
-              <th>Contact</th>
-              <th>Notes</th>
-              <th>Domain</th>
-              <th>Captured</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${rows.map((l) => {
-              const dt = l.created_at ? new Date(l.created_at).toLocaleString() : "";
-              return `
-                <tr>
-                  <td class="mono">${l.id}</td>
-                  <td>${esc(l.business_name)}</td>
-                  <td><strong>${esc(l.name)}</strong></td>
-                  <td class="mono">${esc(l.contact)}</td>
-                  <td>${esc(l.notes)}</td>
-                  <td class="mono">${esc(l.origin_domain || "—")}</td>
-                  <td class="mono">${esc(dt)}</td>
-                </tr>
-              `;
-            }).join("")}
-          </tbody>
-        </table>
-      `;
-    }
-
-    function renderFaqs(rows) {
-      const selectedTid = Number(faqFilter.value || 0);
-      const selectedTenant = cachedTenants.find((t) => Number(t.id) === selectedTid);
-      const filtered = selectedTid > 0
-        ? rows.filter((f) => {
-            if (f.tenant_id !== undefined && f.tenant_id !== null) {
-              return Number(f.tenant_id) === selectedTid;
-            }
-            return selectedTenant ? f.business_name === selectedTenant.business_name : true;
-          })
-        : rows;
-
-      cachedFaqs = filtered;
-      faqCount.textContent = filtered.length;
-      if (!filtered.length) {
-        faqsWrap.innerHTML = `<div class="empty">No FAQs found for the selected tenant.</div>`;
-        return;
-      }
-      faqsWrap.innerHTML = `
-        <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Business</th>
-              <th>Question</th>
-              <th>Answer</th>
-              <th>Status</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${filtered.map((f) => `
-              <tr>
-                <td class="mono">${f.id}</td>
-                <td>${esc(f.business_name)}</td>
-                <td><strong>${esc(f.question)}</strong></td>
-                <td>${esc(f.answer)}</td>
-                <td><span class="badge ${f.is_active ? "ok" : "off"}">${f.is_active ? "Active" : "Paused"}</span></td>
-                <td class="actions">
-                  <button class="secondary" onclick="openEditFaqModal(${f.id})">Edit</button>
-                  <button class="secondary" onclick="toggleFaq(${f.id}, ${!f.is_active})">
-                    ${f.is_active ? "Pause" : "Activate"}
-                  </button>
-                </td>
-              </tr>
-            `).join("")}
-          </tbody>
-        </table>
-      `;
-    }
-
-    function renderLedger(rows) {
-      cachedLedger = rows;
-      ledgerCount.textContent = rows.length;
-      if (!rows.length) {
-        ledgerWrap.innerHTML = `<div class="empty">No ledger entries yet.</div>`;
-        return;
-      }
-      ledgerWrap.innerHTML = `
-        <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Business</th>
-              <th>Type</th>
-              <th>Delta</th>
-              <th>Balance</th>
-              <th>Description</th>
-              <th>When</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${rows.map((r) => {
-              const dt = r.created_at ? new Date(r.created_at).toLocaleString() : "";
-              const isPos = r.credits_delta > 0;
-              const deltaText = isPos ? `+${r.credits_delta}` : `${r.credits_delta}`;
-              return `
-                <tr>
-                  <td class="mono">${r.id}</td>
-                  <td>${esc(r.business_name)}</td>
-                  <td><span class="badge ${isPos ? "ok" : "warn"}">${esc(r.entry_type)}</span></td>
-                  <td class="mono ${isPos ? "pos" : "neg"}">${deltaText}</td>
-                  <td class="mono"><strong>${r.balance_after}</strong></td>
-                  <td>${esc(r.description)}</td>
-                  <td class="mono">${esc(dt)}</td>
-                </tr>
-              `;
-            }).join("")}
-          </tbody>
-        </table>
-      `;
-    }
-
-    function downloadCsv(filename, headers, rows) {
-      const csvCell = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
-      const lines = [
-        headers.map(csvCell).join(","),
-        ...rows.map((r) => r.map(csvCell).join(",")),
-      ];
-      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }
-
-    function exportLeadsCsv() {
-      if (!cachedLeads.length) return alert("No leads to export.");
-      const headers = ["ID", "Business", "Name", "Contact", "Notes", "Domain", "Captured"];
-      const rows = cachedLeads.map((l) => [
-        l.id, l.business_name, l.name, l.contact, l.notes, l.origin_domain || "", l.created_at || ""
-      ]);
-      downloadCsv("chat_pro_leads.csv", headers, rows);
-    }
-
-    function exportLedgerCsv() {
-      if (!cachedLedger.length) return alert("No ledger entries to export.");
-      const headers = ["ID", "Business", "Type", "Delta", "Balance After", "Description", "When"];
-      const rows = cachedLedger.map((r) => [
-        r.id, r.business_name, r.entry_type, r.credits_delta, r.balance_after, r.description, r.created_at || ""
-      ]);
-      downloadCsv("chat_pro_usage_ledger.csv", headers, rows);
-    }
-
-    function exportFaqsCsv() {
-      if (!cachedFaqs.length) return alert("No FAQs to export.");
-      const headers = ["ID", "Business", "Question", "Answer", "Status"];
-      const rows = cachedFaqs.map((f) => [
-        f.id, f.business_name, f.question, f.answer, f.is_active ? "Active" : "Paused"
-      ]);
-      downloadCsv("chat_pro_faqs.csv", headers, rows);
-    }
-
-    async function toggleFaq(id, isActive) {
-      await apiFetch(`/api/admin/faqs/${id}/toggle`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ is_active: isActive }),
-      });
-      loadAll();
-    }
-
-    async function loadAll() {
-      try {
-        const lid = Number(tenantFilter.value || 0);
-        const fid = Number(faqFilter.value || 0);
-        const lgid = Number(ledgerFilter.value || 0);
-        const [tenants, leads, faqs, ledger] = await Promise.all([
-          apiFetch("/api/admin/tenants"),
-          apiFetch(`/api/admin/leads${lid > 0 ? `?tenant_id=${lid}` : ""}`),
-          apiFetch(`/api/admin/faqs${fid > 0 ? `?tenant_id=${fid}` : ""}`),
-          apiFetch(`/api/admin/ledger${lgid > 0 ? `?tenant_id=${lgid}` : ""}`),
-        ]);
+        await loadTenants();
+        await loadOverview();
         showApp();
-        renderTenants(tenants);
-        renderLeads(leads);
-        renderFaqs(faqs);
-        renderLedger(ledger);
-      } catch (_) {}
+      } catch (err) {
+        showToast(err.message, true);
+      }
     }
 
-    document.getElementById("tenant-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const business_name = document.getElementById("t-biz").value.trim();
-      const assistant_name = document.getElementById("t-agent").value.trim();
-      const primary_color = document.getElementById("t-color").value.trim() || "#ea580c";
-      const domainsRaw = document.getElementById("t-domains").value;
-      const allowed_domains = domainsRaw.split(",").map((d) => d.trim()).filter(Boolean);
-      const initial_coins = Number(document.getElementById("t-coins").value || 0);
-      const coins_per_reply = Number(document.getElementById("t-cost").value || 1);
-      if (!business_name) return;
-
-      const res = await apiFetch("/api/admin/tenants", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          business_name,
-          assistant_name,
-          primary_color,
-          allowed_domains,
-          initial_coins,
-          coins_per_reply,
-        }),
+    function populateTenantSelects() {
+      const opts = `<option value="0">All Tenants</option>` +
+        state.tenants.map(t => `<option value="${t.id}">#${t.id} — ${escapeHtml(t.business_name)}</option>`).join("");
+      ["faqTenantFilter", "logTenantFilter", "leadTenantFilter", "ledgerTenantFilter"].forEach(id => {
+        const el = document.getElementById(id);
+        const prev = el.value || "0";
+        el.innerHTML = opts;
+        el.value = prev;
       });
-      document.getElementById("tenant-form").reset();
-      document.getElementById("t-color").value = "#ea580c";
-      document.getElementById("t-coins").value = "100";
-      document.getElementById("t-cost").value = "1";
-      alert(`Created ${business_name}!\nPublic Key: ${res.public_key}`);
-      loadAll();
-    });
+      const faqSel = document.getElementById("faqTenantId");
+      faqSel.innerHTML = state.tenants.map(t => `<option value="${t.id}">#${t.id} — ${escapeHtml(t.business_name)}</option>`).join("");
+    }
 
-    document.getElementById("edit-tenant-form").addEventListener("submit", async (e) => {
+    async function loadOverview() {
+      const ov = await api("/api/admin/overview");
+      document.getElementById("ovTenants").textContent = `${ov.tenants_active} / ${ov.tenants_total}`;
+      document.getElementById("ovTokens").textContent = ov.total_tokens_remaining;
+      document.getElementById("ovFaqs").textContent = ov.faqs_total;
+      document.getElementById("ovSessions").textContent = ov.sessions_total;
+      document.getElementById("ovLeads").textContent = ov.leads_total;
+    }
+
+    async function loadTenants() {
+      state.tenants = await api("/api/admin/tenants");
+      populateTenantSelects();
+      const body = document.getElementById("tenantsTableBody");
+      body.innerHTML = state.tenants.map(t => `
+        <tr>
+          <td>#${t.id}</td>
+          <td><strong>${escapeHtml(t.business_name)}</strong><div style="font-size:11px;color:var(--muted);">${escapeHtml(t.public_key)}</div></td>
+          <td style="font-size:12px;">${escapeHtml((t.allowed_domains || []).join(", ") || "All")}</td>
+          <td>${t.tokens_remaining} <span style="font-size:11px;color:var(--muted);">(${t.coins_per_reply}/reply)</span></td>
+          <td><span class="badge ${t.is_active ? "badge-active" : "badge-paused"}">${t.is_active ? "Active" : "Paused"}</span></td>
+          <td class="actions-cell">
+            <button class="btn btn-secondary btn-sm" onclick='openTenantModal(${JSON.stringify(t)})'>Edit</button>
+            <button class="btn btn-secondary btn-sm" onclick="openSettingsModal(${t.id}, ${JSON.stringify(t.business_name)})">Settings</button>
+            <button class="btn btn-secondary btn-sm" onclick="topupTenant(${t.id})">Top-up</button>
+            <button class="btn btn-secondary btn-sm" onclick="setPortalAccess(${t.id}, ${JSON.stringify(t.portal_email || "")})">Portal</button>
+            <button class="btn btn-secondary btn-sm" onclick="toggleTenant(${t.id}, ${!t.is_active})">${t.is_active ? "Pause" : "Enable"}</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function openTenantModal(t = null) {
+      document.getElementById("tenantModalTitle").textContent = t ? `Edit Tenant #${t.id}` : "New Tenant";
+      document.getElementById("tEditId").value = t ? t.id : "";
+      document.getElementById("tBusiness").value = t ? t.business_name : "";
+      document.getElementById("tAssistant").value = t ? (t.assistant_name || "") : "";
+      document.getElementById("tColor").value = t ? (t.primary_color || "#ea580c") : "#ea580c";
+      document.getElementById("tCost").value = t ? t.coins_per_reply : 1;
+      document.getElementById("tContact").value = t ? (t.support_contact || "") : "";
+      document.getElementById("tGreeting").value = t ? (t.greeting_message || "") : "";
+      document.getElementById("tCreateOnly").style.display = t ? "none" : "block";
+      document.getElementById("tenantModal").classList.add("open");
+    }
+
+    document.getElementById("tenantForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const id = Number(document.getElementById("edit-id").value);
-      const payload = {
-        business_name: document.getElementById("edit-biz").value.trim(),
-        assistant_name: document.getElementById("edit-agent").value.trim(),
-        primary_color: document.getElementById("edit-color").value.trim() || "#ea580c",
-        greeting_message: document.getElementById("edit-greeting").value.trim(),
-        support_contact: document.getElementById("edit-contact").value.trim(),
-        coins_per_reply: Number(document.getElementById("edit-cost").value || 0),
+      const id = document.getElementById("tEditId").value;
+      const base = {
+        business_name: document.getElementById("tBusiness").value.trim(),
+        assistant_name: document.getElementById("tAssistant").value.trim(),
+        primary_color: document.getElementById("tColor").value.trim() || "#ea580c",
+        support_contact: document.getElementById("tContact").value.trim(),
+        greeting_message: document.getElementById("tGreeting").value.trim(),
+        coins_per_reply: Number(document.getElementById("tCost").value),
       };
-      if (!payload.business_name) return;
-
-      await apiFetch(`/api/admin/tenants/${id}/update`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      closeEditModal();
-      loadAll();
+      try {
+        if (id) {
+          await api(`/api/admin/tenants/${id}/update`, { method: "POST", body: JSON.stringify(base) });
+          showToast("Tenant updated.");
+        } else {
+          base.allowed_domains = document.getElementById("tDomains").value.split(",").map(s => s.trim()).filter(Boolean);
+          base.initial_coins = Number(document.getElementById("tInitialCoins").value);
+          await api("/api/admin/tenants", { method: "POST", body: JSON.stringify(base) });
+          showToast("Tenant created.");
+        }
+        closeModal("tenantModal");
+        await loadTenants();
+      } catch (err) {
+        showToast(err.message, true);
+      }
     });
 
-    document.getElementById("edit-faq-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const id = Number(document.getElementById("edit-faq-id").value);
-      const question = document.getElementById("edit-faq-question").value.trim();
-      const answer = document.getElementById("edit-faq-answer").value.trim();
-      if (!id || !question || !answer) return;
-
-      await apiFetch(`/api/admin/faqs/${id}/update`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, answer }),
-      });
-      closeEditFaqModal();
-      loadAll();
-    });
-
-    document.getElementById("faq-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const tenant_id = Number(faqTenantSelect.value);
-      const question = document.getElementById("faq-question").value.trim();
-      const answer = document.getElementById("faq-answer").value.trim();
-      if (!tenant_id || !question || !answer) return;
-
-      await apiFetch("/api/admin/faqs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tenant_id, question, answer, is_active: true }),
-      });
-      document.getElementById("faq-question").value = "";
-      document.getElementById("faq-answer").value = "";
-      loadAll();
-    });
-
-    document.getElementById("login-btn").addEventListener("click", () => {
-      const val = keyInput.value.trim();
-      if (!val) return;
-      sessionStorage.setItem(KEY_STORAGE, val);
-      loadAll();
-    });
-
-    keyInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") document.getElementById("login-btn").click();
-    });
-
-    document.getElementById("refresh-btn").addEventListener("click", loadAll);
-    tenantFilter.addEventListener("change", loadAll);
-    faqFilter.addEventListener("change", loadAll);
-    ledgerFilter.addEventListener("change", loadAll);
-
-    document.getElementById("logout-btn").addEventListener("click", () => {
-      sessionStorage.removeItem(KEY_STORAGE);
-      keyInput.value = "";
-      showLogin();
-    });
-
-    editModal.addEventListener("click", (e) => {
-      if (e.target === editModal) closeEditModal();
-    });
-
-    editFaqModal.addEventListener("click", (e) => {
-      if (e.target === editFaqModal) closeEditFaqModal();
-    });
-
-    if (getKey()) {
-      loadAll();
-    } else {
-      showLogin();
+    async function openSettingsModal(tenantId, name) {
+      document.getElementById("settingsModalTitle").textContent = `Settings — ${name}`;
+      document.getElementById("setTenantId").value = tenantId;
+      try {
+        const s = await api(`/api/admin/tenants/${tenantId}/settings`);
+        document.getElementById("setFaqSize").value = s.faq_page_size;
+        document.getElementById("setLogSize").value = s.log_page_size;
+        document.getElementById("setLeadSize").value = s.lead_page_size;
+        document.getElementById("setTimezone").value = s.timezone || "Asia/Colombo";
+        document.getElementById("settingsModal").classList.add("open");
+      } catch (err) {
+        showToast(err.message, true);
+      }
     }
+
+    document.getElementById("settingsForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("setTenantId").value;
+      try {
+        await api(`/api/admin/tenants/${id}/settings`, {
+          method: "POST",
+          body: JSON.stringify({
+            faq_page_size: Number(document.getElementById("setFaqSize").value),
+            log_page_size: Number(document.getElementById("setLogSize").value),
+            lead_page_size: Number(document.getElementById("setLeadSize").value),
+            timezone: document.getElementById("setTimezone").value.trim() || "Asia/Colombo",
+          }),
+        });
+        showToast("Tenant settings saved.");
+        closeModal("settingsModal");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    async function topupTenant(id) {
+      const val = prompt("Credits to add:", "100");
+      if (!val) return;
+      try {
+        await api(`/api/admin/tenants/${id}/topup`, { method: "POST", body: JSON.stringify({ credits: Number(val) }) });
+        showToast("Credits added.");
+        await loadTenants();
+      } catch (err) { showToast(err.message, true); }
+    }
+
+    async function setPortalAccess(id, currentEmail) {
+      const email = prompt("Portal email:", currentEmail || "");
+      if (!email) return;
+      const pw = prompt("New password (leave blank to keep existing):", "");
+      try {
+        await api(`/api/admin/tenants/${id}/portal-access`, {
+          method: "POST",
+          body: JSON.stringify({ portal_email: email.trim(), portal_password: pw || "" }),
+        });
+        showToast("Portal access updated.");
+        await loadTenants();
+      } catch (err) { showToast(err.message, true); }
+    }
+
+    async function toggleTenant(id, nextState) {
+      try {
+        await api(`/api/admin/tenants/${id}/toggle`, { method: "POST", body: JSON.stringify({ is_active: nextState }) });
+        await loadTenants();
+      } catch (err) { showToast(err.message, true); }
+    }
+
+    // FAQs
+    async function loadFaqs(page = 1) {
+      if (page < 1) page = 1;
+      state.faqPage = page;
+      const tid = document.getElementById("faqTenantFilter").value || "0";
+      const q = encodeURIComponent(document.getElementById("faqSearch").value.trim());
+      const res = await api(`/api/admin/faqs?tenant_id=${tid}&page=${page}&q=${q}`);
+      const total = res.total || 0, size = res.page_size || 50;
+      const start = total === 0 ? 0 : (page - 1) * size + 1;
+      const end = Math.min(total, page * size);
+      document.getElementById("faqPageInfo").textContent = `Showing ${start}–${end} of ${total}`;
+      document.getElementById("faqPrevBtn").disabled = page <= 1;
+      document.getElementById("faqNextBtn").disabled = end >= total;
+
+      document.getElementById("faqTableBody").innerHTML = res.items.map(f => `
+        <tr>
+          <td>#${f.id}</td>
+          <td>${escapeHtml(f.business_name)}</td>
+          <td><strong>${escapeHtml(f.question)}</strong></td>
+          <td style="white-space:pre-wrap;">${escapeHtml(f.answer)}</td>
+          <td><span class="badge ${f.is_active ? "badge-active" : "badge-paused"}">${f.is_active ? "Active" : "Paused"}</span></td>
+          <td class="actions-cell">
+            <button class="btn btn-secondary btn-sm" onclick='editFaq(${f.id}, ${JSON.stringify(f.question)}, ${JSON.stringify(f.answer)})'>Edit</button>
+            <button class="btn btn-secondary btn-sm" onclick="toggleFaq(${f.id}, ${!f.is_active})">${f.is_active ? "Pause" : "Enable"}</button>
+          </td>
+        </tr>
+      `).join("") || `<tr><td colspan="6" style="color:var(--muted);">No FAQs found.</td></tr>`;
+    }
+
+    function openFaqModal() {
+      document.getElementById("faqModalTitle").textContent = "Add FAQ";
+      document.getElementById("faqEditId").value = "";
+      document.getElementById("faqTenantGroup").style.display = "block";
+      document.getElementById("faqQuestion").value = "";
+      document.getElementById("faqAnswer").value = "";
+      document.getElementById("faqModal").classList.add("open");
+    }
+
+    function editFaq(id, q, a) {
+      document.getElementById("faqModalTitle").textContent = `Edit FAQ #${id}`;
+      document.getElementById("faqEditId").value = id;
+      document.getElementById("faqTenantGroup").style.display = "none";
+      document.getElementById("faqQuestion").value = q;
+      document.getElementById("faqAnswer").value = a;
+      document.getElementById("faqModal").classList.add("open");
+    }
+
+    document.getElementById("faqForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("faqEditId").value;
+      try {
+        if (id) {
+          await api(`/api/admin/faqs/${id}/update`, {
+            method: "POST",
+            body: JSON.stringify({
+              question: document.getElementById("faqQuestion").value.trim(),
+              answer: document.getElementById("faqAnswer").value.trim(),
+            }),
+          });
+          showToast("FAQ updated.");
+        } else {
+          await api("/api/admin/faqs", {
+            method: "POST",
+            body: JSON.stringify({
+              tenant_id: Number(document.getElementById("faqTenantId").value),
+              question: document.getElementById("faqQuestion").value.trim(),
+              answer: document.getElementById("faqAnswer").value.trim(),
+            }),
+          });
+          showToast("FAQ added.");
+        }
+        closeModal("faqModal");
+        loadFaqs(state.faqPage);
+      } catch (err) { showToast(err.message, true); }
+    });
+
+    async function toggleFaq(id, nextState) {
+      await api(`/api/admin/faqs/${id}/toggle`, { method: "POST", body: JSON.stringify({ is_active: nextState }) });
+      loadFaqs(state.faqPage);
+    }
+
+    // Sessions + View Chat
+    async function loadSessions(page = 1) {
+      if (page < 1) page = 1;
+      state.logPage = page;
+      const tid = document.getElementById("logTenantFilter").value || "0";
+      const q = encodeURIComponent(document.getElementById("logSearch").value.trim());
+      const res = await api(`/api/admin/sessions?tenant_id=${tid}&page=${page}&q=${q}`);
+      const total = res.total || 0, size = res.page_size || 50;
+      const start = total === 0 ? 0 : (page - 1) * size + 1;
+      const end = Math.min(total, page * size);
+      document.getElementById("logPageInfo").textContent = `Showing ${start}–${end} of ${total}`;
+      document.getElementById("logPrevBtn").disabled = page <= 1;
+      document.getElementById("logNextBtn").disabled = end >= total;
+
+      document.getElementById("logTableBody").innerHTML = res.items.map(s => `
+        <tr>
+          <td>#${s.id}</td>
+          <td>${escapeHtml(s.business_name)}</td>
+          <td>${escapeHtml(s.origin_domain || "—")}</td>
+          <td>${s.message_count ?? 0}</td>
+          <td>${formatDate(s.created_at)}</td>
+          <td><button class="btn btn-secondary btn-sm" onclick="viewChat(${s.id})">View Chat</button></td>
+        </tr>
+      `).join("") || `<tr><td colspan="6" style="color:var(--muted);">No sessions found.</td></tr>`;
+    }
+
+    async function viewChat(sessionId) {
+      document.getElementById("chatModalTitle").textContent = `Chat #${sessionId}`;
+      const body = document.getElementById("chatModalBody");
+      body.innerHTML = "Loading messages...";
+      document.getElementById("chatModal").classList.add("open");
+      try {
+        const data = await api(`/api/admin/sessions/${sessionId}/messages`);
+        document.getElementById("chatModalTitle").textContent = `Chat #${sessionId} — ${data.session.business_name}`;
+        if (!data.messages.length) {
+          body.innerHTML = `<p style="color:var(--muted);">No messages in this conversation.</p>`;
+          return;
+        }
+        body.innerHTML = data.messages.map(m => `
+          <div class="chat-bubble ${m.role === "assistant" ? "chat-assistant" : "chat-user"}">
+            <div>${escapeHtml(m.content)}</div>
+            <div class="chat-meta">${m.role === "assistant" ? "Bot" : "Visitor"} · ${formatDate(m.created_at)}${m.tokens_used ? ` · ${m.tokens_used} credit` : ""}</div>
+          </div>
+        `).join("");
+      } catch (err) {
+        body.innerHTML = `<p style="color:var(--danger);">${escapeHtml(err.message)}</p>`;
+      }
+    }
+
+    // Leads
+    async function loadLeads(page = 1) {
+      if (page < 1) page = 1;
+      state.leadPage = page;
+      const tid = document.getElementById("leadTenantFilter").value || "0";
+      const q = encodeURIComponent(document.getElementById("leadSearch").value.trim());
+      const res = await api(`/api/admin/leads?tenant_id=${tid}&page=${page}&q=${q}`);
+      const total = res.total || 0, size = res.page_size || 50;
+      const start = total === 0 ? 0 : (page - 1) * size + 1;
+      const end = Math.min(total, page * size);
+      document.getElementById("leadPageInfo").textContent = `Showing ${start}–${end} of ${total}`;
+      document.getElementById("leadPrevBtn").disabled = page <= 1;
+      document.getElementById("leadNextBtn").disabled = end >= total;
+
+      document.getElementById("leadTableBody").innerHTML = res.items.map(l => `
+        <tr>
+          <td>${escapeHtml(l.business_name)}</td>
+          <td><strong>${escapeHtml(l.name)}</strong></td>
+          <td>${escapeHtml(l.contact)}</td>
+          <td style="white-space:pre-wrap;">${escapeHtml(l.notes || "—")}</td>
+          <td>${formatDate(l.created_at)}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="5" style="color:var(--muted);">No leads found.</td></tr>`;
+    }
+
+    // Ledger
+    async function loadLedger(page = 1) {
+      if (page < 1) page = 1;
+      state.ledgerPage = page;
+      const tid = document.getElementById("ledgerTenantFilter").value || "0";
+      const res = await api(`/api/admin/ledger?tenant_id=${tid}&page=${page}`);
+      const total = res.total || 0, size = res.page_size || 50;
+      const start = total === 0 ? 0 : (page - 1) * size + 1;
+      const end = Math.min(total, page * size);
+      document.getElementById("ledgerPageInfo").textContent = `Showing ${start}–${end} of ${total}`;
+      document.getElementById("ledgerPrevBtn").disabled = page <= 1;
+      document.getElementById("ledgerNextBtn").disabled = end >= total;
+
+      document.getElementById("ledgerTableBody").innerHTML = res.items.map(l => `
+        <tr>
+          <td>${formatDate(l.created_at)}</td>
+          <td>${escapeHtml(l.business_name)}</td>
+          <td>${escapeHtml(l.entry_type)}</td>
+          <td>${l.credits_delta}</td>
+          <td>${l.balance_after}</td>
+          <td>${escapeHtml(l.description || "—")}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="6" style="color:var(--muted);">No ledger entries found.</td></tr>`;
+    }
+
+    boot();
   </script>
 </body>
 </html>

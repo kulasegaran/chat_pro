@@ -1,4 +1,3 @@
-
 import hashlib
 import hmac
 from datetime import datetime, timedelta, timezone
@@ -24,17 +23,21 @@ GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 ADMIN_KEY = os.getenv("ADMIN_KEY", "")
 client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
 
-app = FastAPI(title="chat_pro API")
+app = FastAPI(title="chat_pro API", version="2.0.0")
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "PUT", "OPTIONS"],
     allow_headers=["*"],
 )
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
+
+# ---------------------------------------------------------------------------
+# Request Models
+# ---------------------------------------------------------------------------
 
 class ChatRequest(BaseModel):
     public_key: str
@@ -61,9 +64,11 @@ class FaqCreateRequest(BaseModel):
 class FaqToggleRequest(BaseModel):
     is_active: bool
 
+
 class FaqUpdateRequest(BaseModel):
     question: str
     answer: str
+
 
 class TenantCreateRequest(BaseModel):
     business_name: str
@@ -84,8 +89,10 @@ class TenantTopupRequest(BaseModel):
     credits: int
     description: str = "Admin top-up"
 
+
 class TenantToggleRequest(BaseModel):
     is_active: bool
+
 
 class TenantUpdateRequest(BaseModel):
     business_name: str
@@ -95,9 +102,17 @@ class TenantUpdateRequest(BaseModel):
     support_contact: str = ""
     coins_per_reply: int = 1
 
+
 class TenantPortalAccessRequest(BaseModel):
     portal_email: str
     portal_password: str = ""  # Leave blank to keep existing password when updating email
+
+
+class TenantSettingsRequest(BaseModel):
+    faq_page_size: int = 50
+    log_page_size: int = 50
+    lead_page_size: int = 50
+    timezone: str = "Asia/Colombo"
 
 
 class PortalLoginRequest(BaseModel):
@@ -125,6 +140,41 @@ class PortalBrandingRequest(BaseModel):
     primary_color: str = "#ea580c"
     greeting_message: str = ""
     support_contact: str = ""
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def clamp_page_size(value: int, default: int = 50) -> int:
+    try:
+        v = int(value)
+    except (TypeError, ValueError):
+        return default
+    return max(10, min(200, v))
+
+
+def fetch_tenant_settings(cur, tenant_id: int) -> dict:
+    cur.execute(
+        """
+        SELECT tenant_id, faq_page_size, log_page_size, lead_page_size, timezone, updated_at
+        FROM tenant_settings
+        WHERE tenant_id = %s
+        """,
+        (tenant_id,),
+    )
+    row = cur.fetchone()
+    if row:
+        return dict(row)
+    return {
+        "tenant_id": tenant_id,
+        "faq_page_size": 50,
+        "log_page_size": 50,
+        "lead_page_size": 50,
+        "timezone": "Asia/Colombo",
+        "updated_at": None,
+    }
+
 
 def extract_domain(request: Request) -> str:
     raw = request.headers.get("origin") or request.headers.get("referer") or ""
@@ -158,9 +208,54 @@ def check_domain_allowed(tenant: dict, origin_domain: str):
         )
 
 
+def verify_admin(request: Request):
+    key = request.headers.get("X-Admin-Key", "")
+    if not ADMIN_KEY or key != ADMIN_KEY:
+        raise HTTPException(status_code=401, detail="Invalid or missing admin key.")
+
+
+def hash_password(password: str) -> str:
+    salt = secrets.token_hex(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000)
+    return f"{salt}${dk.hex()}"
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    if not stored_hash or "$" not in stored_hash:
+        return False
+    salt, expected_hex = stored_hash.split("$", 1)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000)
+    return hmac.compare_digest(dk.hex(), expected_hex)
+
+
+def get_portal_tenant_id(request: Request) -> int:
+    token = request.headers.get("X-Portal-Token", "").strip()
+    if not token:
+        raise HTTPException(status_code=401, detail="Missing portal session token.")
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT s.tenant_id
+                FROM tenant_sessions s
+                JOIN tenants t ON t.id = s.tenant_id
+                WHERE s.token = %s AND s.expires_at > NOW() AND t.is_active = TRUE
+                """,
+                (token,),
+            )
+            row = cur.fetchone()
+            if not row:
+                raise HTTPException(status_code=401, detail="Session expired or invalid. Please sign in again.")
+            return int(row["tenant_id"])
+
+
+# ---------------------------------------------------------------------------
+# Public / Widget Endpoints
+# ---------------------------------------------------------------------------
+
 @app.get("/")
 def health():
-    return {"status": "ok", "service": "chat_pro"}
+    return {"status": "ok", "service": "chat_pro", "version": "2.0.0"}
 
 
 @app.get("/widget.js")
@@ -432,44 +527,54 @@ def save_lead(payload: LeadRequest, request: Request):
     return {"status": "ok", "lead_id": lead_id}
 
 
-def verify_admin(request: Request):
-    key = request.headers.get("X-Admin-Key", "")
-    if not ADMIN_KEY or key != ADMIN_KEY:
-        raise HTTPException(status_code=401, detail="Invalid or missing admin key.")
+# ---------------------------------------------------------------------------
+# Admin Endpoints
+# ---------------------------------------------------------------------------
 
-def hash_password(password: str) -> str:
-    salt = secrets.token_hex(16)
-    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000)
-    return f"{salt}${dk.hex()}"
+@app.get("/admin")
+def serve_admin():
+    return FileResponse("static/admin.html")
 
 
-def verify_password(password: str, stored_hash: str) -> bool:
-    if not stored_hash or "$" not in stored_hash:
-        return False
-    salt, expected_hex = stored_hash.split("$", 1)
-    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000)
-    return hmac.compare_digest(dk.hex(), expected_hex)
+@app.get("/api/admin/overview")
+def admin_overview(request: Request):
+    verify_admin(request)
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE is_active) AS active, COALESCE(SUM(tokens_remaining), 0) AS total_tokens FROM tenants")
+            t = cur.fetchone()
+            cur.execute("SELECT COUNT(*) AS total FROM faqs")
+            faq_count = cur.fetchone()["total"]
+            cur.execute("SELECT COUNT(*) AS total FROM chat_sessions")
+            session_count = cur.fetchone()["total"]
+            cur.execute("SELECT COUNT(*) AS total FROM leads")
+            lead_count = cur.fetchone()["total"]
+    return {
+        "tenants_total": t["total"],
+        "tenants_active": t["active"],
+        "total_tokens_remaining": t["total_tokens"],
+        "faqs_total": faq_count,
+        "sessions_total": session_count,
+        "leads_total": lead_count,
+    }
 
 
-def get_portal_tenant_id(request: Request) -> int:
-    token = request.headers.get("X-Portal-Token", "").strip()
-    if not token:
-        raise HTTPException(status_code=401, detail="Missing portal session token.")
+@app.get("/api/admin/tenants")
+def admin_list_tenants(request: Request):
+    verify_admin(request)
     with get_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT s.tenant_id
-                FROM tenant_sessions s
-                JOIN tenants t ON t.id = s.tenant_id
-                WHERE s.token = %s AND s.expires_at > NOW() AND t.is_active = TRUE
-                """,
-                (token,),
+                SELECT id, public_key, business_name, assistant_name,
+                       primary_color, greeting_message, support_contact,
+                       allowed_domains, tokens_remaining, coins_per_reply,
+                       is_active, portal_email
+                FROM tenants
+                ORDER BY id ASC
+                """
             )
-            row = cur.fetchone()
-            if not row:
-                raise HTTPException(status_code=401, detail="Session expired or invalid. Please sign in again.")
-            return int(row["tenant_id"])
+            return cur.fetchall()
 
 
 @app.post("/api/admin/tenants/{tenant_id}/portal-access")
@@ -498,86 +603,253 @@ def admin_set_portal_access(tenant_id: int, payload: TenantPortalAccessRequest, 
         conn.commit()
     return {"status": "ok", "id": tenant_id, "portal_email": email}
 
-@app.get("/admin")
-def serve_admin():
-    return FileResponse("static/admin.html")
+
+@app.get("/api/admin/tenants/{tenant_id}/settings")
+def admin_get_tenant_settings(tenant_id: int, request: Request):
+    verify_admin(request)
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            return fetch_tenant_settings(cur, tenant_id)
 
 
-@app.get("/api/admin/tenants")
-def admin_list_tenants(request: Request):
+@app.post("/api/admin/tenants/{tenant_id}/settings")
+def admin_update_tenant_settings(tenant_id: int, payload: TenantSettingsRequest, request: Request):
+    verify_admin(request)
+    faq_size = clamp_page_size(payload.faq_page_size)
+    log_size = clamp_page_size(payload.log_page_size)
+    lead_size = clamp_page_size(payload.lead_page_size)
+    tz = (payload.timezone or "Asia/Colombo").strip()[:64]
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id FROM tenants WHERE id = %s", (tenant_id,))
+            if not cur.fetchone():
+                raise HTTPException(status_code=404, detail="Tenant not found.")
+            cur.execute(
+                """
+                INSERT INTO tenant_settings (tenant_id, faq_page_size, log_page_size, lead_page_size, timezone, updated_at)
+                VALUES (%s, %s, %s, %s, %s, NOW())
+                ON CONFLICT (tenant_id) DO UPDATE SET
+                    faq_page_size = EXCLUDED.faq_page_size,
+                    log_page_size = EXCLUDED.log_page_size,
+                    lead_page_size = EXCLUDED.lead_page_size,
+                    timezone = EXCLUDED.timezone,
+                    updated_at = NOW()
+                RETURNING tenant_id, faq_page_size, log_page_size, lead_page_size, timezone, updated_at
+                """,
+                (tenant_id, faq_size, log_size, lead_size, tz),
+            )
+            row = cur.fetchone()
+        conn.commit()
+    return {"status": "ok", "settings": dict(row)}
+
+
+@app.get("/api/admin/sessions")
+def admin_list_sessions(
+    request: Request,
+    tenant_id: int = 0,
+    page: int = 1,
+    page_size: int = 0,
+    q: str = "",
+):
+    verify_admin(request)
+    page = max(1, int(page))
+    search = q.strip()
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            if page_size <= 0:
+                if tenant_id > 0:
+                    page_size = fetch_tenant_settings(cur, tenant_id)["log_page_size"]
+                else:
+                    page_size = 50
+            page_size = clamp_page_size(page_size)
+            offset = (page - 1) * page_size
+
+            where_clauses = []
+            params = []
+            if tenant_id > 0:
+                where_clauses.append("s.tenant_id = %s")
+                params.append(tenant_id)
+            if search:
+                where_clauses.append("(s.origin_domain ILIKE %s OR t.business_name ILIKE %s OR CAST(s.id AS TEXT) ILIKE %s)")
+                like = f"%{search}%"
+                params.extend([like, like, like])
+            where_sql = ("WHERE " + " AND ".join(where_clauses)) if where_clauses else ""
+
+            cur.execute(
+                f"""
+                SELECT COUNT(*) AS total
+                FROM chat_sessions s
+                JOIN tenants t ON t.id = s.tenant_id
+                {where_sql}
+                """,
+                tuple(params),
+            )
+            total = cur.fetchone()["total"]
+
+            cur.execute(
+                f"""
+                SELECT s.id, s.tenant_id, t.business_name, s.origin_domain, s.created_at,
+                       COUNT(m.id) AS message_count,
+                       MAX(m.created_at) AS last_message_at
+                FROM chat_sessions s
+                JOIN tenants t ON t.id = s.tenant_id
+                LEFT JOIN chat_messages m ON m.session_id = s.id
+                {where_sql}
+                GROUP BY s.id, t.business_name
+                ORDER BY s.id DESC
+                LIMIT %s OFFSET %s
+                """,
+                tuple(params + [page_size, offset]),
+            )
+            items = cur.fetchall()
+    return {"items": items, "total": total, "page": page, "page_size": page_size}
+
+
+@app.get("/api/admin/sessions/{session_id}/messages")
+def admin_session_messages(session_id: int, request: Request):
     verify_admin(request)
     with get_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT id, public_key, business_name, assistant_name,
-                       primary_color, greeting_message, support_contact,
-                       allowed_domains, tokens_remaining, coins_per_reply, is_active
-                FROM tenants
-                ORDER BY id ASC
-                """
+                SELECT s.id, s.tenant_id, t.business_name, s.origin_domain, s.created_at
+                FROM chat_sessions s
+                JOIN tenants t ON t.id = s.tenant_id
+                WHERE s.id = %s
+                """,
+                (session_id,),
             )
-            return cur.fetchall()
+            session = cur.fetchone()
+            if not session:
+                raise HTTPException(status_code=404, detail="Session not found.")
+            cur.execute(
+                """
+                SELECT id, role, content, tokens_used, created_at
+                FROM chat_messages
+                WHERE session_id = %s
+                ORDER BY id ASC
+                """,
+                (session_id,),
+            )
+            messages = cur.fetchall()
+    return {"session": dict(session), "messages": messages}
 
 
 @app.get("/api/admin/leads")
-def admin_list_leads(request: Request, tenant_id: int = 0):
+def admin_list_leads(
+    request: Request,
+    tenant_id: int = 0,
+    page: int = 1,
+    page_size: int = 0,
+    q: str = "",
+):
     verify_admin(request)
+    page = max(1, int(page))
+    search = q.strip()
     with get_conn() as conn:
         with conn.cursor() as cur:
+            if page_size <= 0:
+                if tenant_id > 0:
+                    page_size = fetch_tenant_settings(cur, tenant_id)["lead_page_size"]
+                else:
+                    page_size = 50
+            page_size = clamp_page_size(page_size)
+            offset = (page - 1) * page_size
+
+            where_clauses = []
+            params = []
             if tenant_id > 0:
-                cur.execute(
-                    """
-                    SELECT l.id, t.business_name, l.name, l.contact, l.notes,
-                           l.origin_domain, l.created_at
-                    FROM leads l
-                    JOIN tenants t ON t.id = l.tenant_id
-                    WHERE l.tenant_id = %s
-                    ORDER BY l.created_at DESC
-                    LIMIT 100
-                    """,
-                    (tenant_id,),
-                )
-            else:
-                cur.execute(
-                    """
-                    SELECT l.id, t.business_name, l.name, l.contact, l.notes,
-                           l.origin_domain, l.created_at
-                    FROM leads l
-                    JOIN tenants t ON t.id = l.tenant_id
-                    ORDER BY l.created_at DESC
-                    LIMIT 100
-                    """
-                )
-            return cur.fetchall()
+                where_clauses.append("l.tenant_id = %s")
+                params.append(tenant_id)
+            if search:
+                where_clauses.append("(l.name ILIKE %s OR l.contact ILIKE %s OR l.notes ILIKE %s OR t.business_name ILIKE %s)")
+                like = f"%{search}%"
+                params.extend([like, like, like, like])
+            where_sql = ("WHERE " + " AND ".join(where_clauses)) if where_clauses else ""
+
+            cur.execute(
+                f"""
+                SELECT COUNT(*) AS total
+                FROM leads l
+                JOIN tenants t ON t.id = l.tenant_id
+                {where_sql}
+                """,
+                tuple(params),
+            )
+            total = cur.fetchone()["total"]
+
+            cur.execute(
+                f"""
+                SELECT l.id, l.tenant_id, t.business_name, l.name, l.contact, l.notes,
+                       l.origin_domain, l.created_at
+                FROM leads l
+                JOIN tenants t ON t.id = l.tenant_id
+                {where_sql}
+                ORDER BY l.created_at DESC
+                LIMIT %s OFFSET %s
+                """,
+                tuple(params + [page_size, offset]),
+            )
+            items = cur.fetchall()
+    return {"items": items, "total": total, "page": page, "page_size": page_size}
 
 
 @app.get("/api/admin/faqs")
-def admin_list_faqs(request: Request, tenant_id: int = 0):
+def admin_list_faqs(
+    request: Request,
+    tenant_id: int = 0,
+    page: int = 1,
+    page_size: int = 0,
+    q: str = "",
+):
     verify_admin(request)
+    page = max(1, int(page))
+    search = q.strip()
     with get_conn() as conn:
         with conn.cursor() as cur:
+            if page_size <= 0:
+                if tenant_id > 0:
+                    page_size = fetch_tenant_settings(cur, tenant_id)["faq_page_size"]
+                else:
+                    page_size = 50
+            page_size = clamp_page_size(page_size)
+            offset = (page - 1) * page_size
+
+            where_clauses = []
+            params = []
             if tenant_id > 0:
-                cur.execute(
-                    """
-                    SELECT f.id, f.tenant_id, t.business_name, f.question, f.answer, f.is_active
-                    FROM faqs f
-                    JOIN tenants t ON t.id = f.tenant_id
-                    WHERE f.tenant_id = %s
-                    ORDER BY f.id DESC
-                    """,
-                    (tenant_id,),
-                )
-            else:
-                cur.execute(
-                    """
-                    SELECT f.id, f.tenant_id, t.business_name, f.question, f.answer, f.is_active
-                    FROM faqs f
-                    JOIN tenants t ON t.id = f.tenant_id
-                    ORDER BY f.tenant_id ASC, f.id DESC
-                    """
-                )
-            return cur.fetchall()
+                where_clauses.append("f.tenant_id = %s")
+                params.append(tenant_id)
+            if search:
+                where_clauses.append("(f.question ILIKE %s OR f.answer ILIKE %s)")
+                like = f"%{search}%"
+                params.extend([like, like])
+            where_sql = ("WHERE " + " AND ".join(where_clauses)) if where_clauses else ""
+
+            cur.execute(
+                f"""
+                SELECT COUNT(*) AS total
+                FROM faqs f
+                {where_sql}
+                """,
+                tuple(params),
+            )
+            total = cur.fetchone()["total"]
+
+            cur.execute(
+                f"""
+                SELECT f.id, f.tenant_id, t.business_name, f.question, f.answer, f.is_active
+                FROM faqs f
+                JOIN tenants t ON t.id = f.tenant_id
+                {where_sql}
+                ORDER BY f.tenant_id ASC, f.id DESC
+                LIMIT %s OFFSET %s
+                """,
+                tuple(params + [page_size, offset]),
+            )
+            items = cur.fetchall()
+    return {"items": items, "total": total, "page": page, "page_size": page_size}
 
 
 @app.post("/api/admin/faqs")
@@ -620,6 +892,7 @@ def admin_toggle_faq(faq_id: int, payload: FaqToggleRequest, request: Request):
         conn.commit()
     return {"status": "ok", "id": faq_id, "is_active": payload.is_active}
 
+
 @app.post("/api/admin/faqs/{faq_id}/update")
 def admin_update_faq(faq_id: int, payload: FaqUpdateRequest, request: Request):
     verify_admin(request)
@@ -644,6 +917,7 @@ def admin_update_faq(faq_id: int, payload: FaqUpdateRequest, request: Request):
                 raise HTTPException(status_code=404, detail="FAQ not found.")
         conn.commit()
     return {"status": "ok", "id": faq_id}
+
 
 @app.post("/api/admin/tenants")
 def admin_create_tenant(payload: TenantCreateRequest, request: Request):
@@ -686,6 +960,14 @@ def admin_create_tenant(payload: TenantCreateRequest, request: Request):
                 ),
             )
             row = cur.fetchone()
+            cur.execute(
+                """
+                INSERT INTO tenant_settings (tenant_id, faq_page_size, log_page_size, lead_page_size, timezone)
+                VALUES (%s, 50, 50, 50, 'Asia/Colombo')
+                ON CONFLICT (tenant_id) DO NOTHING
+                """,
+                (row["id"],),
+            )
             if coins > 0:
                 cur.execute(
                     """
@@ -751,6 +1033,7 @@ def admin_topup_tenant(tenant_id: int, payload: TenantTopupRequest, request: Req
         conn.commit()
     return {"status": "ok", "id": tenant_id, "tokens_remaining": new_balance}
 
+
 @app.post("/api/admin/tenants/{tenant_id}/toggle")
 def admin_toggle_tenant(tenant_id: int, payload: TenantToggleRequest, request: Request):
     verify_admin(request)
@@ -767,35 +1050,39 @@ def admin_toggle_tenant(tenant_id: int, payload: TenantToggleRequest, request: R
 
 
 @app.get("/api/admin/ledger")
-def admin_list_ledger(request: Request, tenant_id: int = 0):
+def admin_list_ledger(
+    request: Request,
+    tenant_id: int = 0,
+    page: int = 1,
+    page_size: int = 50,
+):
     verify_admin(request)
+    page = max(1, int(page))
+    page_size = clamp_page_size(page_size)
+    offset = (page - 1) * page_size
     with get_conn() as conn:
         with conn.cursor() as cur:
-            if tenant_id > 0:
-                cur.execute(
-                    """
-                    SELECT l.id, t.business_name, l.entry_type, l.credits_delta,
-                           l.balance_after, l.description, l.created_at
-                    FROM token_ledger l
-                    JOIN tenants t ON t.id = l.tenant_id
-                    WHERE l.tenant_id = %s
-                    ORDER BY l.created_at DESC
-                    LIMIT 100
-                    """,
-                    (tenant_id,),
-                )
-            else:
-                cur.execute(
-                    """
-                    SELECT l.id, t.business_name, l.entry_type, l.credits_delta,
-                           l.balance_after, l.description, l.created_at
-                    FROM token_ledger l
-                    JOIN tenants t ON t.id = l.tenant_id
-                    ORDER BY l.created_at DESC
-                    LIMIT 100
-                    """
-                )
-            return cur.fetchall()
+            where_sql = "WHERE l.tenant_id = %s" if tenant_id > 0 else ""
+            params = [tenant_id] if tenant_id > 0 else []
+
+            cur.execute(f"SELECT COUNT(*) AS total FROM token_ledger l {where_sql}", tuple(params))
+            total = cur.fetchone()["total"]
+
+            cur.execute(
+                f"""
+                SELECT l.id, l.tenant_id, t.business_name, l.entry_type, l.credits_delta,
+                       l.balance_after, l.description, l.created_at
+                FROM token_ledger l
+                JOIN tenants t ON t.id = l.tenant_id
+                {where_sql}
+                ORDER BY l.created_at DESC
+                LIMIT %s OFFSET %s
+                """,
+                tuple(params + [page_size, offset]),
+            )
+            items = cur.fetchall()
+    return {"items": items, "total": total, "page": page, "page_size": page_size}
+
 
 @app.post("/api/admin/tenants/{tenant_id}/update")
 def admin_update_tenant(tenant_id: int, payload: TenantUpdateRequest, request: Request):
@@ -833,6 +1120,11 @@ def admin_update_tenant(tenant_id: int, payload: TenantUpdateRequest, request: R
                 raise HTTPException(status_code=404, detail="Tenant not found.")
         conn.commit()
     return {"status": "ok", "id": tenant_id}
+
+
+# ---------------------------------------------------------------------------
+# Tenant Portal Endpoints
+# ---------------------------------------------------------------------------
 
 @app.get("/portal")
 def serve_portal():
@@ -894,13 +1186,58 @@ def portal_me(request: Request):
                 """
                 SELECT id, public_key, business_name, assistant_name,
                        primary_color, greeting_message, support_contact,
-                       tokens_remaining, coins_per_reply, portal_email
+                       tokens_remaining, coins_per_reply, portal_email, is_active
                 FROM tenants
                 WHERE id = %s
                 """,
                 (tenant_id,),
             )
-            return cur.fetchone()
+            tenant = dict(cur.fetchone())
+            cur.execute("SELECT COUNT(*) AS total FROM faqs WHERE tenant_id = %s", (tenant_id,))
+            tenant["faq_count"] = cur.fetchone()["total"]
+            cur.execute("SELECT COUNT(*) AS total FROM chat_sessions WHERE tenant_id = %s", (tenant_id,))
+            tenant["session_count"] = cur.fetchone()["total"]
+            cur.execute("SELECT COUNT(*) AS total FROM leads WHERE tenant_id = %s", (tenant_id,))
+            tenant["lead_count"] = cur.fetchone()["total"]
+            tenant["settings"] = fetch_tenant_settings(cur, tenant_id)
+            return tenant
+
+
+@app.get("/api/portal/settings")
+def portal_get_settings(request: Request):
+    tenant_id = get_portal_tenant_id(request)
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            return fetch_tenant_settings(cur, tenant_id)
+
+
+@app.post("/api/portal/settings")
+def portal_update_settings(payload: TenantSettingsRequest, request: Request):
+    tenant_id = get_portal_tenant_id(request)
+    faq_size = clamp_page_size(payload.faq_page_size)
+    log_size = clamp_page_size(payload.log_page_size)
+    lead_size = clamp_page_size(payload.lead_page_size)
+    tz = (payload.timezone or "Asia/Colombo").strip()[:64]
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO tenant_settings (tenant_id, faq_page_size, log_page_size, lead_page_size, timezone, updated_at)
+                VALUES (%s, %s, %s, %s, %s, NOW())
+                ON CONFLICT (tenant_id) DO UPDATE SET
+                    faq_page_size = EXCLUDED.faq_page_size,
+                    log_page_size = EXCLUDED.log_page_size,
+                    lead_page_size = EXCLUDED.lead_page_size,
+                    timezone = EXCLUDED.timezone,
+                    updated_at = NOW()
+                RETURNING tenant_id, faq_page_size, log_page_size, lead_page_size, timezone, updated_at
+                """,
+                (tenant_id, faq_size, log_size, lead_size, tz),
+            )
+            row = cur.fetchone()
+        conn.commit()
+    return {"status": "ok", "settings": dict(row)}
 
 
 @app.post("/api/portal/branding")
@@ -931,25 +1268,49 @@ def portal_update_branding(payload: PortalBrandingRequest, request: Request):
 
 
 @app.get("/api/portal/sessions")
-def portal_list_sessions(request: Request):
+def portal_list_sessions(
+    request: Request,
+    page: int = 1,
+    page_size: int = 0,
+    q: str = "",
+):
     tenant_id = get_portal_tenant_id(request)
+    page = max(1, int(page))
+    search = q.strip()
     with get_conn() as conn:
         with conn.cursor() as cur:
+            if page_size <= 0:
+                page_size = fetch_tenant_settings(cur, tenant_id)["log_page_size"]
+            page_size = clamp_page_size(page_size)
+            offset = (page - 1) * page_size
+
+            where_clauses = ["s.tenant_id = %s"]
+            params = [tenant_id]
+            if search:
+                where_clauses.append("(s.origin_domain ILIKE %s OR CAST(s.id AS TEXT) ILIKE %s)")
+                like = f"%{search}%"
+                params.extend([like, like])
+            where_sql = "WHERE " + " AND ".join(where_clauses)
+
+            cur.execute(f"SELECT COUNT(*) AS total FROM chat_sessions s {where_sql}", tuple(params))
+            total = cur.fetchone()["total"]
+
             cur.execute(
-                """
+                f"""
                 SELECT s.id, s.origin_domain, s.created_at,
                        COUNT(m.id) AS message_count,
                        MAX(m.created_at) AS last_message_at
                 FROM chat_sessions s
                 LEFT JOIN chat_messages m ON m.session_id = s.id
-                WHERE s.tenant_id = %s
+                {where_sql}
                 GROUP BY s.id
                 ORDER BY s.id DESC
-                LIMIT 100
+                LIMIT %s OFFSET %s
                 """,
-                (tenant_id,),
+                tuple(params + [page_size, offset]),
             )
-            return cur.fetchall()
+            items = cur.fetchall()
+    return {"items": items, "total": total, "page": page, "page_size": page_size}
 
 
 @app.get("/api/portal/sessions/{session_id}/messages")
@@ -976,38 +1337,87 @@ def portal_session_messages(session_id: int, request: Request):
 
 
 @app.get("/api/portal/leads")
-def portal_list_leads(request: Request):
+def portal_list_leads(
+    request: Request,
+    page: int = 1,
+    page_size: int = 0,
+    q: str = "",
+):
     tenant_id = get_portal_tenant_id(request)
+    page = max(1, int(page))
+    search = q.strip()
     with get_conn() as conn:
         with conn.cursor() as cur:
+            if page_size <= 0:
+                page_size = fetch_tenant_settings(cur, tenant_id)["lead_page_size"]
+            page_size = clamp_page_size(page_size)
+            offset = (page - 1) * page_size
+
+            where_clauses = ["tenant_id = %s"]
+            params = [tenant_id]
+            if search:
+                where_clauses.append("(name ILIKE %s OR contact ILIKE %s OR notes ILIKE %s)")
+                like = f"%{search}%"
+                params.extend([like, like, like])
+            where_sql = "WHERE " + " AND ".join(where_clauses)
+
+            cur.execute(f"SELECT COUNT(*) AS total FROM leads {where_sql}", tuple(params))
+            total = cur.fetchone()["total"]
+
             cur.execute(
-                """
+                f"""
                 SELECT id, name, contact, notes, origin_domain, created_at
                 FROM leads
-                WHERE tenant_id = %s
+                {where_sql}
                 ORDER BY created_at DESC
-                LIMIT 200
+                LIMIT %s OFFSET %s
                 """,
-                (tenant_id,),
+                tuple(params + [page_size, offset]),
             )
-            return cur.fetchall()
+            items = cur.fetchall()
+    return {"items": items, "total": total, "page": page, "page_size": page_size}
 
 
 @app.get("/api/portal/faqs")
-def portal_list_faqs(request: Request):
+def portal_list_faqs(
+    request: Request,
+    page: int = 1,
+    page_size: int = 0,
+    q: str = "",
+):
     tenant_id = get_portal_tenant_id(request)
+    page = max(1, int(page))
+    search = q.strip()
     with get_conn() as conn:
         with conn.cursor() as cur:
+            if page_size <= 0:
+                page_size = fetch_tenant_settings(cur, tenant_id)["faq_page_size"]
+            page_size = clamp_page_size(page_size)
+            offset = (page - 1) * page_size
+
+            where_clauses = ["tenant_id = %s"]
+            params = [tenant_id]
+            if search:
+                where_clauses.append("(question ILIKE %s OR answer ILIKE %s)")
+                like = f"%{search}%"
+                params.extend([like, like])
+            where_sql = "WHERE " + " AND ".join(where_clauses)
+
+            cur.execute(f"SELECT COUNT(*) AS total FROM faqs {where_sql}", tuple(params))
+            total = cur.fetchone()["total"]
+
             cur.execute(
-                """
+                f"""
                 SELECT id, question, answer, is_active
                 FROM faqs
-                WHERE tenant_id = %s
+                {where_sql}
                 ORDER BY id DESC
+                LIMIT %s OFFSET %s
                 """,
-                (tenant_id,),
+                tuple(params + [page_size, offset]),
             )
-            return cur.fetchall()
+            items = cur.fetchall()
+    return {"items": items, "total": total, "page": page, "page_size": page_size}
 
 
 @app.post("/api/portal/faqs")
@@ -1072,19 +1482,29 @@ def portal_toggle_faq(faq_id: int, payload: PortalFaqToggleRequest, request: Req
 
 
 @app.get("/api/portal/ledger")
-def portal_list_ledger(request: Request):
+def portal_list_ledger(
+    request: Request,
+    page: int = 1,
+    page_size: int = 50,
+):
     tenant_id = get_portal_tenant_id(request)
+    page = max(1, int(page))
+    page_size = clamp_page_size(page_size)
+    offset = (page - 1) * page_size
     with get_conn() as conn:
         with conn.cursor() as cur:
+            cur.execute("SELECT COUNT(*) AS total FROM token_ledger WHERE tenant_id = %s", (tenant_id,))
+            total = cur.fetchone()["total"]
+
             cur.execute(
                 """
                 SELECT id, entry_type, credits_delta, balance_after, description, created_at
                 FROM token_ledger
                 WHERE tenant_id = %s
                 ORDER BY created_at DESC
-                LIMIT 100
+                LIMIT %s OFFSET %s
                 """,
-                (tenant_id,),
+                (tenant_id, page_size, offset),
             )
-            return cur.fetchall()
-                            
+            items = cur.fetchall()
+    return {"items": items, "total": total, "page": page, "page_size": page_size}
